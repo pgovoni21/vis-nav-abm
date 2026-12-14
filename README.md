@@ -1,10 +1,9 @@
 **Author:** Patrick Govoni <br>
-**Supervisors:** Prof. Pawel Romanczuk <br>
+**Supervisor:** Prof. Pawel Romanczuk <br>
 **Affiliation:** Institute for Theoretical Biology, Department of Biology, Humboldt Universität zu Berlin <br>
 **Group:** [Collective Information Processing Lab](http://lab.romanczuk.de/) <br>
-**Timespan:** 2023-Present
 
-**Visual route-based navigation from the bottom-up:**
+**Visual route-based navigation from the bottom-up:** <br>
 [Github Page](https://pgovoni21.github.io/projects/visual-route-nav) <br>
 [Manuscript](https://arxiv.org/abs/2407.13535) <br>
 
@@ -28,10 +27,10 @@
 <img src="./site_media/binary_choice.png" width="800"/>
 <img src="./site_media/convergence.png" width="800"/> -->
 
-**The spatial-social continuum for embodied visual navigation:**
+**The spatial-social continuum for embodied visual navigation:** <br>
 [Github Page](https://pgovoni21.github.io/projects/social-nav) <br>
-[Preprint](https://arxiv.org/abs/2607.07460) <br>
+[Manuscript](https://arxiv.org/abs/2607.07460) <br>
 
 **License:** <br>
-Copyright © 2023 [Patrick Govoni](https://github.com/pgovoni21). <br>
+Copyright © 2024 [Patrick Govoni](https://github.com/pgovoni21). <br>
 This project is [MIT](https://github.com/pgovoni21/vis-nav-abm?tab=MIT-1-ov-file) licensed.
