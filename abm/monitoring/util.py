@@ -8,6 +8,7 @@ from collections import deque
 from itertools import islice
 from matplotlib import collections as mc
 from matplotlib.colors import LinearSegmentedColormap as lsc
+import matplotlib.pyplot as plt
 import colorcet as cc
 
 # -------------------------- retrieval -------------------------- #
@@ -208,7 +209,7 @@ def beeswarm(y, nbins=None, scaling=2.25):
 
 # ------------------------------- social metrics ---------------------------------------- #
 
-def name_to_metric(name, metric_type):
+def name_to_metric(name, metric_type, dist_dict=None):
 
     data_dir = Path(__file__).parent.parent / r'data/simulation_data/'
 
@@ -222,34 +223,68 @@ def name_to_metric(name, metric_type):
             data_og = pickle.load(f)
         with open(fr'{data_dir}/{name}/val_matrix_best.bin','rb') as f:
             data_nosoc = pickle.load(f)
-    with open(fr'{data_dir}/{name}/val_matrix_best_ghostexploiter_perturb.bin','rb') as f:
-        data_exploiter = pickle.load(f)
-    with open(fr'{data_dir}/{name}/val_matrix_best_ghostexplorer_perturb.bin','rb') as f:
-        data_explorer = pickle.load(f)
 
-    if 'og' in metric_type:
+    if 'time_og' in metric_type:
+        # if '5-15' in name:
+        #     metric = (1*np.mean(data_og)+3*np.mean(data_nosoc))/4
+        # elif '10-10' in name:
+        #     metric = (2*np.mean(data_og)+2*np.mean(data_nosoc))/4
+        # elif '15-5' in name:
+        #     metric = (3*np.mean(data_og)+1*np.mean(data_nosoc))/4
+        # else:
         metric = np.mean(data_og)
-    elif 'nosoc' in metric_type:
+    elif 'time_nosoc' in metric_type:
         metric = np.mean(data_nosoc)
-    elif 'exploiter' in metric_type:
+    elif 'time_exploiters' in metric_type:
+        with open(fr'{data_dir}/{name}/val_matrix_best_ghostexploiters_perturb.bin','rb') as f:
+            data_exploiters = pickle.load(f)
+        metric = np.mean(data_exploiters)
+    elif 'time_exploiter' in metric_type:
+        with open(fr'{data_dir}/{name}/val_matrix_best_ghostexploiter_perturb.bin','rb') as f:
+            data_exploiter = pickle.load(f)
         metric = np.mean(data_exploiter)
-    elif 'explorer' in metric_type:
+    elif 'time_explorer' in metric_type:
+        with open(fr'{data_dir}/{name}/val_matrix_best_ghostexplorer_perturb.bin','rb') as f:
+            data_explorer = pickle.load(f)
         metric = np.mean(data_explorer)
+    elif 'time_locpert-rand' in metric_type:
+        with open(fr'{data_dir}/{name}/val_matrix_best_OG-patchrand_perturb.bin','rb') as f:
+            data_locpert = pickle.load(f)
+        metric = np.mean(data_locpert)
     elif 'Nd2' in metric_type:
         with open(fr'{data_dir}/{name}/val_matrix_best_Nd+2_perturb.bin','rb') as f:
             data_Nd2 = pickle.load(f)
         metric = np.mean(data_Nd2)
+    
+    elif 'std_OG' in metric_type:
+        metric = np.std(data_og)
+    elif 'std_NS' in metric_type:
+        metric = np.std(data_nosoc)
+    elif 'std_PP' in metric_type:
+        with open(fr'{data_dir}/{name}/val_matrix_best_OG-patchrand_perturb.bin','rb') as f:
+            data_locpert = pickle.load(f)
+        metric = np.std(data_locpert)
 
     elif 'shift_OGNS' in metric_type:
+        # if '5-15' in name:
+        #     metric = np.mean(data_nosoc) - (1*np.mean(data_og)+3*np.mean(data_nosoc))/4
+        # elif '10-10' in name:
+        #     metric = np.mean(data_nosoc) - (2*np.mean(data_og)+2*np.mean(data_nosoc))/4
+        # elif '15-5' in name:
+        #     metric = np.mean(data_nosoc) - (3*np.mean(data_og)+1*np.mean(data_nosoc))/4
+        # else:
         metric = np.mean(data_nosoc) - np.mean(data_og)
+        # metric = (np.mean(data_nosoc) - np.mean(data_og)) / np.mean(data_og)
+        # metric = (np.mean(data_nosoc) - np.mean(data_og)) / (1000 - np.mean(data_og))
+        # metric = np.mean(data_nosoc) / np.mean(data_og)
     elif 'shift_NSETs' in metric_type: # check if multiple first
         with open(fr'{data_dir}/{name}/val_matrix_best_ghostexploiters_perturb.bin','rb') as f:
             data_exploiters = pickle.load(f)
         metric = np.mean(data_nosoc) - np.mean(data_exploiters)
     elif 'shift_NSET' in metric_type:
+        with open(fr'{data_dir}/{name}/val_matrix_best_ghostexploiter_perturb.bin','rb') as f:
+            data_exploiter = pickle.load(f)
         metric = np.mean(data_nosoc) - np.mean(data_exploiter)
-    elif 'shift_NSER' in metric_type:
-        metric = np.mean(data_nosoc) - np.mean(data_explorer)
     elif 'shift_ETERs' in metric_type: # check if multiple first
         with open(fr'{data_dir}/{name}/val_matrix_best_ghostexploiters_perturb.bin','rb') as f:
             data_exploiters = pickle.load(f)
@@ -257,6 +292,10 @@ def name_to_metric(name, metric_type):
             data_explorers = pickle.load(f)
         metric = np.mean(data_explorers) - np.mean(data_exploiters)
     elif 'shift_ETER' in metric_type:
+        with open(fr'{data_dir}/{name}/val_matrix_best_ghostexploiter_perturb.bin','rb') as f:
+            data_exploiter = pickle.load(f)
+        with open(fr'{data_dir}/{name}/val_matrix_best_ghostexplorer_perturb.bin','rb') as f:
+            data_explorer = pickle.load(f)
         metric = np.mean(data_explorer) - np.mean(data_exploiter)
     elif 'shift_Nd+2' in metric_type:
         with open(fr'{data_dir}/{name}/val_matrix_best_Nd+2_perturb.bin','rb') as f:
@@ -323,24 +362,103 @@ def name_to_metric(name, metric_type):
         else:
             metric = 1000
 
-    elif 'distance-scaled' in metric_type:
-        with open(fr'{data_dir}/{name}/val_matrix_best_nosocial-dist-scaled_perturb.bin','rb') as f:
+    elif 'dist_og' in metric_type:
+        with open(fr'{data_dir}/{name}/val_matrix_best_OG-dist_perturb.bin','rb') as f:
             data = pickle.load(f)
         metric = np.mean(data)
 
-    elif 'distance' in metric_type:
+    elif 'dist_nosoc' in metric_type:
         with open(fr'{data_dir}/{name}/val_matrix_best_nosocial-dist_perturb.bin','rb') as f:
             data = pickle.load(f)
-        # data = data[data <= np.quantile(data,.9)] # use only best 90%
         metric = np.mean(data)
+        # metric = np.median(data)
         # metric = np.std(data)
         # metric = data # by_run
 
+    elif 'dist_exploiter' in metric_type:
+        with open(fr'{data_dir}/{name}/val_matrix_best_ghostexploiter-dist_perturb.bin','rb') as f:
+            data = pickle.load(f)
+        metric = np.mean(data)
+
+    elif 'dist_explorer' in metric_type:
+        with open(fr'{data_dir}/{name}/val_matrix_best_ghostexplorer-dist_perturb.bin','rb') as f:
+            data = pickle.load(f)
+        metric = np.mean(data)
+
+    elif 'dist-diff_OGNS' in metric_type:
+        with open(fr'{data_dir}/{name}/val_matrix_best_OG-dist_perturb.bin','rb') as f:
+            data_og = pickle.load(f)
+        with open(fr'{data_dir}/{name}/val_matrix_best_nosocial-dist_perturb.bin','rb') as f:
+            data_nosoc = pickle.load(f)
+        metric = np.mean(data_nosoc) - np.mean(data_og)
+        # metric = np.median(data_nosoc) - np.median(data_og)
+
+    elif 'dist-diff_NSET' in metric_type:
+        with open(fr'{data_dir}/{name}/val_matrix_best_ghostexploiter-dist_perturb.bin','rb') as f:
+            data_BEt = pickle.load(f)
+        with open(fr'{data_dir}/{name}/val_matrix_best_nosocial-dist_perturb.bin','rb') as f:
+            data_nosoc = pickle.load(f)
+        metric = np.mean(data_nosoc) - np.mean(data_BEt)
+        # metric = np.median(data_nosoc) - np.median(data_og)
+
+    elif 'time-locpert-rand' in metric_type:
+        with open(fr'{data_dir}/{name}/val_matrix_best_OG-patchrand_perturb.bin','rb') as f:
+            data_locpert = pickle.load(f)
+        # if '5-15' in name:
+        #     metric = np.mean(data_locpert) - (1*np.mean(data_og)+3*np.mean(data_nosoc))/4
+        # elif '10-10' in name:
+        #     metric = np.mean(data_locpert) - (2*np.mean(data_og)+2*np.mean(data_nosoc))/4
+        # elif '15-5' in name:
+        #     metric = np.mean(data_locpert) - (3*np.mean(data_og)+1*np.mean(data_nosoc))/4
+        # else:
+        metric = np.mean(data_locpert) - np.mean(data_og)
+        # metric = (np.mean(data_locpert) - np.mean(data_og)) / np.mean(data_og)
+        # metric = (np.mean(data_locpert) - np.mean(data_og)) / (1000 - np.mean(data_og))
+        # metric = np.mean(data_locpert) / np.mean(data_og)
+
+    elif 'dist-locpert-rand' in metric_type:
+        with open(fr'{data_dir}/{name}/val_matrix_best_OG-dist_perturb.bin','rb') as f:
+            data_og = pickle.load(f)
+        with open(fr'{data_dir}/{name}/val_matrix_best_OG-dist-patchrand_perturb.bin','rb') as f:
+            data_locpert = pickle.load(f)
+        metric = np.mean(data_locpert) - np.mean(data_og)
+
+    elif 'spatialnoise' in metric_type:
+        with open(fr'{data_dir}/{name}/val_matrix_best_spatialnoise_perturb.bin','rb') as f:
+            data_noise = pickle.load(f)
+        metric = np.mean(data_noise) - np.mean(data_og)
+
     elif 'time' in metric_type: # by_run
-        metric = data_og
-        # metric = data_nosoc
-        # metric = data_exploiter
-        # metric = data_explorer
+        if 'OG' in metric_type:
+            metric = data_og
+        elif 'NS' in metric_type:
+            metric = data_nosoc
+        elif 'PP' in metric_type:
+            with open(fr'{data_dir}/{name}/val_matrix_best_OG-patchrand_perturb.bin','rb') as f:
+                data_locpert = pickle.load(f)
+            metric = data_locpert
+
+    elif 'tXd' in metric_type:
+        # data_dir = Path(__file__).parent.parent / r'data/simulation_data/'
+        # with open(fr'{data_dir}/dists/integrals.bin', 'rb') as f:
+        #     data = pickle.load(f)
+        # num_runs = data[name]['near start'][0] + data[name]['in transit'][0] + data[name]['near patch'][0] + data[name]['at patch'][0]
+        # num_timesteps = len(data[name]['near start'])
+        num_runs, num_timesteps = 2888, 500
+
+        if 'near_start' in metric_type:
+            metric = np.sum( np.array(dist_dict[name]['near start']) / num_runs) / num_timesteps 
+        elif 'in_transit' in metric_type:
+            metric = np.sum( np.array(dist_dict[name]['in transit']) / num_runs) / num_timesteps 
+        elif 'near_patch' in metric_type:
+            metric = np.sum( np.array(dist_dict[name]['near patch']) / num_runs) / num_timesteps 
+        elif 'at_patch' in metric_type:
+            metric = np.sum( np.array(dist_dict[name]['at patch']) / num_runs) / num_timesteps 
+    
+    elif 'varisoc' in metric_type:
+        with open(fr'{data_dir}/{name}/val_matrix_best_varisoc_perturb.bin','rb') as f:
+            data = pickle.load(f)
+        metric = np.mean(data)
 
     else:
         print(f'{metric_type} not valid metric type - type1')
@@ -348,25 +466,52 @@ def name_to_metric(name, metric_type):
     return metric
 
 
-def names_to_metric(names, metric_type):
+def names_to_metric(names, metric_type, dist_dict=None):
 
     row = []
     for name in names:
-        metric = name_to_metric(name, metric_type)
+        # if name_to_metric(name, 'time_og') >= 473:
+        #     # row.append(None)
+        #     continue
+        metric = name_to_metric(name, metric_type, dist_dict)
+        row.append(metric)
+    row = np.asarray(row)
+
+    if 'all' in metric_type:
+        return row
+    elif 'mean' in metric_type: # perf_diff in tables
+        return np.mean(row)
+    elif 'std' in metric_type:
+        return np.std(row)
+    elif 'var' in metric_type:
+        return np.var(row)
+    else:
+        print(f'{metric_type} not valid metric type -type2')
+
+
+def names_to_integral(names, metric_type):
+
+    data_dir = Path(__file__).parent.parent / r'data/simulation_data/'
+    with open(fr'{data_dir}/dists/integrals.bin', 'rb') as f:
+        dist_dict = pickle.load(f)
+    # num_runs = data[name]['near start'][0] + data[name]['in transit'][0] + data[name]['near patch'][0] + data[name]['at patch'][0]
+    # num_timesteps = len(data[name]['near start'])
+    num_runs, num_timesteps = 2888, 500
+
+    row = []
+    for name in names:
+        if 'near_start' in metric_type:
+            metric = np.sum( np.array(dist_dict[name]['near start']) / num_runs) / num_timesteps 
+        elif 'in_transit' in metric_type:
+            metric = np.sum( np.array(dist_dict[name]['in transit']) / num_runs) / num_timesteps 
+        elif 'near_patch' in metric_type:
+            metric = np.sum( np.array(dist_dict[name]['near patch']) / num_runs) / num_timesteps 
+        elif 'at_patch' in metric_type:
+            metric = np.sum( np.array(dist_dict[name]['at patch']) / num_runs) / num_timesteps 
         row.append(metric)
 
     row = np.asarray(row)
-    if 'fit' in metric_type:
-        return np.median(row)
-    elif 'meanshift' in metric_type: # perf_diff in tables
-        return np.median(row)
-    elif 'dist' in metric_type: # endonly_means
+    if 'dist' in metric_type: # endonly_means
         return row
-    elif 'JSspatial' in metric_type:
+    elif 'tXd' in metric_type:
         return np.median(row)
-    elif 'learning_time' in metric_type:
-        return np.median(row)
-    elif 'dirent' in metric_type:
-        return np.median(row)
-    else:
-        print(f'{metric_type} not valid metric type -type2')

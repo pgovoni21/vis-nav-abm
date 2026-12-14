@@ -407,18 +407,22 @@ class Agent(pygame.sprite.Sprite):
         # NN output via tanh scales to a range of [-1 : 1]
         # Scale to max 90 deg turns [-pi/2 : pi/2] per timestep
         turn = NN_output * np.pi / 2
-        # turn = NN_output * np.pi / 4 # actspacehalf
+        # turn = NN_output * np.pi / 4 # 45 deg turns
+        # turn = NN_output * np.pi / 6 # 30 deg turns
 
         # Shift orientation accordingly + bind to [0 : 2pi]
         self.orientation += turn
-        # self.orientation += np.pi/16
         self.bind_orientation()
 
         # Update velocity (constrained by turn angle)
-        velocity_last_step = self.velocity
+        # velocity_last_step = self.velocity
         self.velocity = self.max_vel * (1 - abs(NN_output))
         # self.velocity = self.max_vel * np.exp(- 0.5 * (NN_output)**2 / (0.1)**2 ) # actspacenarrow
-        self.acceleration = self.velocity - velocity_last_step
+        # self.acceleration = self.velocity - velocity_last_step
+        # if turn == 0.:
+        #     self.velocity = self.max_vel
+        # else:
+        #     self.velocity = 0
 
         # Check for velocity-stopping collisions for each point of contact
         if self.mode == 'collide':
@@ -503,6 +507,7 @@ class Agent(pygame.sprite.Sprite):
                 elif x == 'wall_south': field_onehot[1,i] = 1
                 elif x == 'wall_east': field_onehot[2,i] = 1
                 elif x == 'wall_west': field_onehot[3,i] = 1
+                # if 'wall' in x: field_onehot[np.random.randint(0,4),i] = 1
                 elif x == 'agent_explore': field_onehot[4,i] = 1
                 elif x == 'agent_exploit': field_onehot[5,i] = 1
                 # else: 

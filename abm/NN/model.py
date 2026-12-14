@@ -57,8 +57,9 @@ class WorldModel(nn.Module):
         else: raise ValueError(f'Invalid RNN type: {RNN_type}')
 
         # init linear controller layer (LCL)
-        LCL_in_size = RNN_hidden_size
-        self.lcl = nn.Linear(LCL_in_size, LCL_output_size)
+        LCL_input_size = RNN_hidden_size
+        self.LCL_output_size = LCL_output_size
+        self.lcl = nn.Linear(LCL_input_size, LCL_output_size)
         # self.CL_type = CL_type
         # if CL_type == 'linear':
         #     LCL_in_size = RNN_hidden_size
@@ -76,6 +77,7 @@ class WorldModel(nn.Module):
         # self.model_out_type = 'disc'
         # a_size = LCL_output_size
         # self.actions = np.linspace(-1 + 2/a_size, 1, a_size)
+        # self.actions = np.array([-1,0,1])
 
         # total_params = sum(p.numel() for p in self.parameters())
         # print(f'Total #Params: {total_params}')
@@ -149,15 +151,18 @@ class WorldModel(nn.Module):
         #     eps = torch.randn(self.mu.shape[0], self.mu.shape[1])
         #     LCL_out = self.mu + torch.exp(self.log_sigma / 2) * eps
 
-        if self.model_out_type == 'cont':
-            # scale to action space [-1,1] + convert to numpy
-            action = torch.tanh(LCL_out)
-            # action = action.detach().numpy()[0] # --> NN_output.size > 1
-            action = action.detach().numpy()[0][0] # --> NN_output.size = 1
+        # if self.model_out_type == 'cont':
 
-        elif self.model_out_type == 'disc':
-            decision = torch.argmax(LCL_out[0])
-            action = self.actions[decision]
+        # scale to action space [-1,1] + convert to numpy
+        action = torch.tanh(LCL_out)
+        # if self.LCL_output_size > 1:
+        #     action = action.detach().numpy()[0] # --> NN_output.size > 1
+        # elif self.LCL_output_size == 1:
+        action = action.detach().numpy()[0][0] # --> NN_output.size = 1
+
+        # elif self.model_out_type == 'disc':
+        #     decision = torch.argmax(LCL_out[0])
+        #     action = self.actions[decision]
 
         if feat_out:
             return action, hidden, vis_features.detach().numpy(), RNN_out.detach().numpy()

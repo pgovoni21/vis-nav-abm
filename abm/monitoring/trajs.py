@@ -901,7 +901,7 @@ def build_agent_trajs(exp_name, gen_ext, space_step, orient_step, timesteps, ran
         elif 'social' in envconf['SIM_TYPE']:
             # traj_matrix = np.zeros( (num_inits, timesteps, 6) ) # (pos_x, pos_y, ori, act, COM_pos_x, COM_pos_y)
             traj_matrix = np.zeros( (num_inits, timesteps, 3) ) # (pos_x, pos_y, ori)
-    # print(f'traj matrix shape (# initializations, timesteps, ): {traj_matrix.shape}')
+    print(f'traj matrix shape (# initializations, timesteps, ): {traj_matrix.shape}')
     
     # pack inputs for multiprocessing map
     mp_inputs = []
@@ -2066,7 +2066,8 @@ def plot_agent_orient_corr(exp_name, gen_ext, space_step, orient_step, timesteps
 
     ### temporal correlations ###
 
-    fig = plt.figure(figsize=(3,3))
+    # fig = plt.figure(figsize=(3,3))
+    fig = plt.figure(figsize=(2,2))
     ax0 = plt.subplot()
 
     corr_init_avg = np.mean(corr_init, 0)
@@ -2092,7 +2093,8 @@ def plot_agent_orient_corr(exp_name, gen_ext, space_step, orient_step, timesteps
     ax0.set_ylim(-1.05,1.05)
     ax0.set_ylim(-0.05,1.05)
     ax0.set_xlabel('Timesteps')
-    ax0.set_ylabel('Orientation Correlation')
+    # ax0.set_ylabel('Orientation Correlation')
+    ax0.set_ylabel('Orient Corr')
 
     plt.tight_layout()
     plt.savefig(fr'{save_name}{extra}_corr_orient_{dpi}.png', dpi=dpi)
@@ -3291,14 +3293,14 @@ def visualize_markov_chain(transition_matrix, states, save_name=None, dpi=50):
         plt.show()
 
 
-def plot_agent_valnoise_dists(run_name, noise_types, val='cen', dpi=None):
-    print(f'plotting valnoise - {run_name}')
+def plot_agent_valnoise_dists(run_name, noise_types, archive=False, dpi=None):
     num_noise_types = len(noise_types)
 
-    data_dir = Path(__file__).parent.parent / r'data/simulation_data/'
-
-    if val == 'top': filename = 'val_matrix'
-    elif val == 'cen': filename = 'val_matrix_cen'
+    save_data_dir = Path(__file__).parent.parent / r'data/simulation_data/'
+    if archive:
+        data_dir = Path(__file__).parent.parent / r'data/simulation_data/archive - ISBDDP/'
+    else:
+        data_dir = save_data_dir
 
     # init plot details
     fig, ax1 = plt.subplots(figsize=(3,3)) 
@@ -3311,10 +3313,10 @@ def plot_agent_valnoise_dists(run_name, noise_types, val='cen', dpi=None):
     for n_num, (label, noise_type) in enumerate(noise_types):
 
         if noise_type == 'no_noise':
-            with open(fr'{data_dir}/{run_name}/{filename}.bin','rb') as f:
+            with open(fr'{data_dir}/{run_name}/val_matrix_cen.bin','rb') as f:
                 data = pickle.load(f)
         else:
-            with open(fr'{data_dir}/{run_name}/{filename}_{noise_type}_noise.bin','rb') as f:
+            with open(fr'{data_dir}/{run_name}/val_matrix_cen_{noise_type}_noise.bin','rb') as f:
                 data = pickle.load(f)
 
         xtick_loc = n_num/num_noise_types
@@ -3350,10 +3352,132 @@ def plot_agent_valnoise_dists(run_name, noise_types, val='cen', dpi=None):
     ax1.set_ylim(-20,1020)
 
     plt.tight_layout()
-    plt.savefig(fr'{data_dir}/{run_name}_valnoise_{dpi}.png', dpi=dpi)
+    plt.savefig(fr'{save_data_dir}/{run_name}_valnoise_{dpi}.png', dpi=dpi)
     plt.close()
 
     return medians
+
+
+def plot_agent_offpatchdisp_dists(run_name, archive=False, dpi=None):
+
+    save_data_dir = Path(__file__).parent.parent / r'data/simulation_data/'
+    if archive:
+        data_dir = Path(__file__).parent.parent / r'data/simulation_data/archive - ISBDDP/'
+    else:
+        data_dir = save_data_dir
+
+    fig, ax1 = plt.subplots(figsize=(3,3)) 
+    cmap = plt.get_cmap('plasma')
+    cmap_range = 2
+
+    with open(fr'{data_dir}/{run_name}/val_matrix_cen.bin','rb') as f:
+        data = pickle.load(f)
+
+    n_num = 0
+    l0 = ax1.violinplot(data.flatten(), 
+                positions=[n_num],
+                widths=1/2, 
+                showmedians=True,
+                showextrema=False,
+                )
+    for p in l0['bodies']:
+        p.set_facecolor(cmap(n_num/cmap_range))
+        p.set_edgecolor(cmap(n_num/cmap_range))
+    l0['cmedians'].set_edgecolor(cmap(n_num/cmap_range))
+
+    with open(fr'{data_dir}/{run_name}/val_matrix_cen_disp-off-patch_perturb.bin','rb') as f:
+        data_perturb = pickle.load(f)
+
+    n_num = 1
+    l0 = ax1.violinplot(data_perturb.flatten(), 
+                positions=[n_num/2],
+                widths=1/2, 
+                showmedians=True,
+                showextrema=False,
+                )
+    for p in l0['bodies']:
+        p.set_facecolor(cmap(n_num/cmap_range))
+        p.set_edgecolor(cmap(n_num/cmap_range))
+    l0['cmedians'].set_edgecolor(cmap(n_num/cmap_range))
+
+    print(f'medians: {np.median(data), np.median(data_perturb), np.median(data_perturb) - np.median(data)}')
+
+    plt.xticks([0,1/2])
+    ax1.set_xticklabels(['Null', 'Perturb'])
+    # ax1.set_xlabel('100 Spatial Unit Displacement at t=100')
+    ax1.set_ylabel('Time to Find Patch')
+    ax1.set_ylim(-20,1020)
+
+    plt.tight_layout()
+    plt.savefig(fr'{save_data_dir}/{run_name}_offpatch_{dpi}.png', dpi=dpi)
+    plt.close()
+
+
+
+def build_agent_vis_tran_matrix(exp_name, gen_ext, space_step, orient_step, timesteps, extra=''):
+    print(f'building {exp_name}, {gen_ext}, {space_step}, {int(np.pi/orient_step)}, {timesteps}, {extra}')
+
+    # pull pv + envconf from save folders
+    save_data_dir = Path(__file__).parent.parent / r'data/simulation_data/'
+    data_dir = Path(__file__).parent.parent / r'data/simulation_data/archive - ISBDDP/'
+    NN_pv_path = fr'{data_dir}/{exp_name}/{gen_ext}_NNcen_pickle.bin'
+    with open(NN_pv_path,'rb') as f:
+        pv = pickle.load(f)
+    env_path = fr'{data_dir}/{exp_name}/.env'
+    envconf = de.dotenv_values(env_path)
+
+    # every grid position/direction
+    width, height = tuple(eval(envconf["ENV_SIZE"]))
+    x_min, x_max = 0, width
+    y_min, y_max = 0, height
+    coll_boundary_thickness = int(envconf["RADIUS_AGENT"])*2
+    x_range = np.linspace(x_min + coll_boundary_thickness, 
+                        x_max - coll_boundary_thickness, 
+                        int((width - coll_boundary_thickness*2) / space_step))
+    y_range = np.linspace(y_min + coll_boundary_thickness, 
+                        y_max - coll_boundary_thickness, 
+                        int((height - coll_boundary_thickness*2) / space_step))
+    orient_range = np.arange(0, 2*np.pi, orient_step)
+
+    # construct matrix of each traj for each grid pos/dir
+    num_inits = len(x_range) * len(y_range) * len(orient_range)
+    traj_matrix = np.zeros( (num_inits, timesteps, 2) ) # (pos_x, pos_y, _, _, ...) --> to match self.data_agent format
+
+    # pack inputs for multiprocessing map
+    mp_inputs = []
+    seed = 0
+    for x in x_range:
+        for y in y_range:
+            for orient in orient_range:
+                init_info = x, y, orient, timesteps, extra, ''
+                mp_inputs.append( (None, pv, None, seed, env_path, init_info, True) ) # model_tuple=None, load_dir=None
+                seed += 1
+
+    # run agent NNs in parallel
+    with mp.Pool() as pool:
+        results = pool.starmap_async( start, mp_inputs )
+        pool.close()
+        pool.join()
+
+    # unpack results into matrix (y coords transformed for plotting)
+    results_list = results.get()
+
+    empties = []
+    for n, (time_taken, dist_from_patch, output) in enumerate(results_list):
+        traj_matrix[n,:,:] =  output
+        if not output[0,:].any():
+            empties.append(n) 
+    for n in empties:
+        traj_matrix = np.delete(traj_matrix, n, axis=0)
+
+    if save_extra == '':
+        save_name = fr'{save_data_dir}/traj_matrices/{exp_name}_{gen_ext}_c{space_step}_o{int(np.pi/orient_step)}_t{timesteps}_{rank}_e{int(eye)}.bin'
+    else:
+        save_name = fr'{save_data_dir}/traj_matrices/{exp_name}_{gen_ext}_c{space_step}_o{int(np.pi/orient_step)}_t{timesteps}_{rank}_e{int(eye)}_{extra}.bin'
+    with open(save_name, 'wb') as f:
+        pickle.dump(traj_matrix, f)
+
+
 
 
 
@@ -4410,7 +4534,6 @@ def plot_IDM_unique_views(space_step, orient_step, vis_field_res=32, dpi=50):
     with open(fr'{data_dir}/IDM/IDM_unq_c{space_step}_o{int(np.pi/orient_step)}_vsres{vis_field_res}.bin', 'rb') as f:
         H = pickle.load(f)
 
-
     fig, axes = plt.subplots() 
     axes.set_xlim(0, x_max)
     axes.set_ylim(0, y_max)
@@ -4692,7 +4815,7 @@ def patch_timeXdist(name, gen_ext, plot_type=''):
     with open(fr'{data_dir}/dists/{name}_{gen_ext}.bin', 'rb') as f:
         data = pickle.load(f)
 
-    fig, axs = plt.subplots(figsize=(3,3))
+    fig, axs = plt.subplots(figsize=(2,2))
 
     num_runs, num_timesteps = data.shape
     time = np.linspace(0,num_timesteps-1,num_timesteps)
@@ -4730,7 +4853,7 @@ def patch_timeXdist(name, gen_ext, plot_type=''):
     
     elif plot_type == '_bars':
 
-        dists_by_category = form_timeXdist_dict(data, thresh=100)
+        dists_by_category = form_timeXdist_dict(data, thresh=50)
 
         bottom = np.zeros(num_timesteps)
         for category, num in dists_by_category.items():
@@ -4740,13 +4863,14 @@ def patch_timeXdist(name, gen_ext, plot_type=''):
 
             # print(category, round(np.sum(num/num_runs)/num_timesteps, 2))
 
-        axs.set_xticks(np.linspace(0, num_timesteps, 6))
+        axs.set_xticks(np.linspace(0, num_timesteps, 3))
+        axs.set_yticks(np.linspace(0, 1, 3))
         axs.set_xlabel('Time')
         axs.set_ylabel('Frequency')
         # axs.legend()
 
     plt.tight_layout()
-    plt.savefig(fr'{data_dir}/{name}_{gen_ext}{plot_type}.png', dpi=dpi)
+    plt.savefig(fr'{data_dir}/{name}_{gen_ext}{plot_type}.png', dpi=100)
     plt.close()
 
 
@@ -4777,6 +4901,36 @@ def form_timeXdist_dict(data, thresh):
     
     return dists_by_category
 
+def compile_integrals(run_names, thresh):
+    data_dir = Path(__file__).parent.parent / r'data/simulation_data/'
+
+    with open(fr'{data_dir}/dists/integrals.bin', 'rb') as f:
+        dist_dict = pickle.load(f)
+    print(len(dist_dict))
+
+    for name in run_names:
+        gen_ext, valfit = find_top_val_gen(name, 'cen')
+
+        if name in dist_dict:
+            print(f'{name} already in dict, skip')
+
+        if os.path.exists(fr'{data_dir}/dists/{name}_{gen_ext}.bin'):
+            print(f'{name} done + adding')
+
+            with open(fr'{data_dir}/dists/{name}_{gen_ext}.bin', 'rb') as f:
+                data = pickle.load(f)
+
+            dists_by_category = form_timeXdist_dict(data, thresh)
+            dist_dict[name] = dists_by_category
+
+            # os.remove(fr'{data_dir}/dists/{name}_{gen_ext}.bin')
+
+        else:
+            print(fr'{data_dir}/dists/{name}_{gen_ext}.bin -> not done')
+
+    with open(fr'{data_dir}/dists/integrals.bin', 'wb') as f:
+        pickle.dump(dist_dict, f)
+    print(len(dist_dict))
 
 # -------------------------- spins -------------------------- #
 
@@ -4859,14 +5013,14 @@ def plot_spin_chart(dpi=100):
     # z_range = np.linspace(25, 1000, 40)
     z_range = np.linspace(25, 1200, 48)
 
-    cmap = plt.get_cmap('viridis')
-    colors = cmap(np.linspace(0, 1, len(angles)))
+    # cmap = plt.get_cmap('viridis')
+    # colors = cmap(np.linspace(0, 1, len(angles)))
 
     # fig, axes = plt.subplots(figsize=(4.15,3.15))
     fig, axes = plt.subplots(figsize=(4.25,3.25))
     for i,angle in enumerate(angles):
         deg = int(angle*90)
-        axes.plot(z_range, counts[i], label=f'{deg}$^\circ$', c=colors[i], alpha=.25)
+        axes.plot(z_range, counts[i], label=f'{deg}$^\circ$', c='k', alpha=.02)
         # print(angle, deg)
         # print(z_range[2],'',counts[i][2])
         # print(z_range[7],'',counts[i][7])
@@ -4889,165 +5043,321 @@ def plot_spin_chart(dpi=100):
     plt.savefig(fr'{data_dir}/spins/detect-prob_all-angles.png', dpi=dpi)
     plt.close()
 
+# -------------------------- COM -------------------------- #
 
+def build_COMs(exp_name, gen_ext, space_step, orient_step, timesteps, extra=''):
+    print(f'building {exp_name} COMs')
 
-def plot_social_orient_corr(exp_name, gen_ext, space_step, orient_step, timesteps, rank='cen', eye=True, extra='', archive=False, dpi=None):
-    print(f'plotting corr - {exp_name}')
-
-    save_data_dir = Path(__file__).parent.parent / r'data/simulation_data/'
-    if archive:
-        data_dir = Path(__file__).parent.parent / r'data/simulation_data/archive - ISBDDP/'
-    else:
-        data_dir = save_data_dir
-
-    if extra == '':
-        save_name = fr'{save_data_dir}/traj_matrices/{exp_name}_{gen_ext}_c{space_step}_o{int(np.pi/orient_step)}_t{timesteps}_{rank}_e{int(eye)}'
-    else:
-        save_name = fr'{save_data_dir}/traj_matrices/{exp_name}_{gen_ext}_c{space_step}_o{int(np.pi/orient_step)}_t{timesteps}_{rank}_e{int(eye)}{extra}'
-    if not os.path.exists(save_name+'.bin'):
-        print(f'no data found for {save_name}')
-        return 0,0,0,0
-    with open(save_name+'.bin', 'rb') as f:
-        ag_data = pickle.load(f)
-    save_name = fr'{save_data_dir}/corrs/{exp_name}_{gen_ext}_c{space_step}_o{int(np.pi/orient_step)}_t{timesteps}_{rank}_e{int(eye)}'
-
-    num_runs,t_len,_ = ag_data.shape
-    t = np.linspace(0,t_len,t_len)
-    # print(f'ag_data shape: {num_runs, len(t)}')
-
-    # corr to init
-    delay = 0
-    # t = t[:-delay] # if there is a delay
-    t_len -= delay
-
-    x = ag_data[:,delay:,0]
-    y = ag_data[:,delay:,1]
-    pt_self = np.array([x,y])
-
-    orient = ag_data[:,delay:,2]
-    x_COM = ag_data[:,delay:,4]
-    y_COM = ag_data[:,delay:,5]
-    pt_COM = np.array([x_COM,y_COM])
-    disp = pt_self.transpose() - pt_COM.transpose()
-
-    # corr to COM
-    angle_to_target = np.arctan2(disp[:,:,1], disp[:,:,0]) + np.pi # shift by pi for [0-2pi]
-    # print('max/min angle_to_target: ', np.max(angle_to_target), np.min(angle_to_target))
-    corr_COM_angle_diff = angle_to_target.transpose() - orient
-    corr_COM_angle_diff_scaled = (corr_COM_angle_diff - np.pi) % (2*np.pi) - np.pi # [-pi/2, pi/2]
-    corr_COM = np.cos(corr_COM_angle_diff)
-
-    # distance to patch
+    data_dir = Path(__file__).parent.parent / r'data/simulation_data/'
+    NN_pv_path = fr'{data_dir}/{exp_name}/{gen_ext}_NNcen_pickle.bin'
+    with open(NN_pv_path,'rb') as f:
+        pv = pickle.load(f)
     env_path = fr'{data_dir}/{exp_name}/.env'
     envconf = de.dotenv_values(env_path)
-    pt_target = np.array(eval(envconf["RESOURCE_POS"]))
-    pt_target[1] = 1000 - pt_target[1]
-    disp = pt_self.transpose() - pt_target
-    dist = np.linalg.norm(disp, axis=2)
+
+    if extra == '': 
+        extra = envconf['N']
+
+    width, height = tuple(eval(envconf["ENV_SIZE"]))
+    x_min, x_max = 0, width
+    y_min, y_max = 0, height
+    coll_boundary_thickness = int(envconf["RADIUS_AGENT"])*2
+    x_range = np.linspace(x_min + coll_boundary_thickness, 
+                        x_max - coll_boundary_thickness, 
+                        int((width - coll_boundary_thickness*2) / space_step))
+    y_range = np.linspace(y_min + coll_boundary_thickness, 
+                        y_max - coll_boundary_thickness, 
+                        int((height - coll_boundary_thickness*2) / space_step))
+    orient_range = np.arange(0, 2*np.pi, orient_step)
+
+    num_inits = len(x_range) * len(y_range) * len(orient_range)
+    traj_matrix = np.zeros( (num_inits, timesteps, 7) ) # (dist_patch, dist_COM, ori_COM, dist_COM_direct, ori_COM_direct, dist_nearest, ori_nearest)
+
+    mp_inputs = []
+    seed = 0
+    for x in x_range:
+        for y in y_range:
+            for orient in orient_range:
+                init_info = x, y, orient, timesteps, extra, 'COMs'
+                mp_inputs.append( (None, pv, None, seed, env_path, init_info, False) ) # model_tuple=None, load_dir=None
+                seed += 1
+
+    with mp.Pool() as pool:
+        results = pool.starmap_async( start, mp_inputs )
+        pool.close()
+        pool.join()
+
+    results_list = results.get()
+    for n, (time_taken, dist_from_patch, output) in enumerate(results_list):
+        traj_matrix[n,:] =  output
+
+    with open(fr'{data_dir}/COMs/{exp_name}_{gen_ext}.bin', 'wb') as f:
+        pickle.dump(traj_matrix, f)
 
 
-    ### temporal correlations ###
 
-    fig = plt.figure(figsize=(3,3))
-    ax0 = plt.subplot()
+def form_orientXdist_dict(data, thresh):
 
-    corr_COM_avg = np.mean(corr_COM, 0)
-    ax0.plot(t, corr_COM_avg, 'k')
-    ax0.axhline(color='gray', ls='--')
-
-    # decorr_idx = np.argmax(corr_COM_avg < 0.5)
-    # decorr_time = t[decorr_idx]
-    # decorr_val = corr_COM_avg[decorr_idx]
-
-    # ax0.vlines(decorr_time, 0, decorr_val, color='red', ls='--')
-    # # ax0.set_title(f'Decorr Time: {decorr_time:.2f}')
-
-    ax0.set_xlim(-20,520)
-    ax0.set_ylim(-1.05,1.05)
-    # ax0.set_ylim(-0.05,1.05)
-    ax0.set_xlabel('Timesteps')
-    ax0.set_ylabel('Orientation Correlation')
-
-    plt.tight_layout()
-    plt.savefig(fr'{save_name}{extra}_corr_orient_COM_{dpi}.png', dpi=dpi)
-    plt.close()
-
-
-    ### spatial correlation trajectories ###
-
-    fig = plt.figure(figsize=(3,3))
-    ax1 = plt.subplot()
-
-    for r in range(num_runs)[::50]:
-        ax1.plot(dist[:,r], -corr_COM_angle_diff_scaled[r,:], c='k', alpha=5/255) # negative to match orientation of polar plot
-
-    ins = ax1.inset_axes([0.7,0.05,0.25,0.25])
-    ins.set_yticks([])
-    ins.set_xticks([])
-
-    inits = [
-        [800, 200, np.pi], #BR-W
-        [800, 900, np.pi/2], #TR-W
-        [100, 200, np.pi/2], #BL-N
-        [100, 900, 3*np.pi/2], #TL-S
+    list_data_types = [
+        'dist_COM_near_start',
+        'dist_COM_in_transit',
+        'dist_COM_near_patch',
+        'ori_COM_near_start',
+        'ori_COM_in_transit',
+        'ori_COM_near_patch',
+        'dist_COM_direct_near_start',
+        'dist_COM_direct_in_transit',
+        'dist_COM_direct_near_patch',
+        'ori_COM_direct_near_start',
+        'ori_COM_direct_in_transit',
+        'ori_COM_direct_near_patch',
+        'dist_nearest_near_start',
+        'dist_nearest_in_transit',
+        'dist_nearest_near_patch',
+        'ori_nearest_near_start',
+        'ori_nearest_in_transit',
+        'ori_nearest_near_patch',
     ]
-    colors = [
-        'cornflowerblue',
-        'tomato',
-        'forestgreen',
-        'gold',
-    ]
-    for pt,color in zip(inits,colors):
-        distance, index_xy = scipy.spatial.KDTree(ag_data[:,0,:2]).query(pt[:2])
-        index_ori = (np.abs(ag_data[index_xy:index_xy+16,0,2] - pt[2])).argmin()
-        index = index_xy + index_ori
 
-        # ax[0,0].plot(t, corr_init[index,:], c=color, alpha=.5)
-        # ax[0,2].plot(dist[:,index], corr_init[index,:], c=color, alpha=.5)
-        # ax[0,3].plot(dist[:,index], corr_init_angle_diff[index,:], c=color, alpha=.5)
-        # ax[1,0].plot(t, corr_patch[:,index], c=color, alpha=.5)
-        # ax[1,2].plot(dist[:,index], corr_patch[:,index], c=color, alpha=.5)
-        # ax[1,3].plot(dist[:,index], corr_patch_angle_diff[:,index], c=color, alpha=.5)
-        ins.plot(dist[:,index], -corr_COM_angle_diff_scaled[index,:], c=color, alpha=.5, linewidth=1)
+    cat_dict = {}
+    for data_type in list_data_types:
+        cat_dict[data_type] = []
 
-    labels = [r'-$\pi$', r'-$\pi/2$', '$0$', r'$\pi/2$', r'$\pi$']
+    num_runs, num_timesteps, _ = data.shape # (dist_patch, dist_COM, ori_COM, dist_COM_direct, ori_COM_direct, dist_nearest, ori_nearest)
 
-    ax1.set_xlim(-20,820)
-    ax1.set_yticks(np.arange(-np.pi, np.pi+0.01, np.pi/2))
-    ax1.set_yticklabels(labels)
-    ax1.set_xlabel('Distance to Patch')
-    ax1.set_ylabel('Relative Orientation')
+    count = 0
+    sum_near_start_times = 0
+    sum_near_patch_times = 0
+    sum_at_patch_times = 0
 
-    plt.tight_layout()
-    plt.savefig(fr'{save_name}{extra}_corr_trajs_COM_{dpi}.png', dpi=dpi)
-    plt.close()
+    for i in range(num_runs):
+        dist = data[i,:,0]
+        dist_at_start = dist[0]
+
+        now_not_near_start = np.argmax(dist <= dist_at_start - thresh)
+        now_near_patch = np.argmax(dist <= thresh+50)
+        now_at_patch = np.argmax(dist == 0)
+
+        # only accept runs where all 4 states exist
+        if now_not_near_start >= now_near_patch: # agent init is within 2x thresh
+            continue
+        if now_at_patch == 0: # agent doesnt make it to the patch
+            continue
+
+        if (now_near_patch >= now_at_patch):
+            print('error', i, now_not_near_start, now_near_patch, now_at_patch)
+
+        count += 1
+        sum_near_start_times += now_not_near_start
+        sum_near_patch_times += now_near_patch
+        sum_at_patch_times += now_at_patch
+
+        dist_COM = data[i,:,1]
+        ori_COM = data[i,:,2]
+        dist_COM_direct = data[i,:,3]
+        ori_COM_direct = data[i,:,4]
+        dist_nearest = data[i,:,5]
+        ori_nearest = data[i,:,6]
+
+        cat_dict['dist_COM_near_start'].append(np.mean(dist_COM[:now_not_near_start]))
+        cat_dict['dist_COM_in_transit'].append(np.mean(dist_COM[now_not_near_start:now_near_patch]))
+        cat_dict['dist_COM_near_patch'].append(np.mean(dist_COM[now_near_patch:now_at_patch]))
+
+        cat_dict['ori_COM_near_start'].append(np.mean(ori_COM[:now_not_near_start]))
+        cat_dict['ori_COM_in_transit'].append(np.mean(ori_COM[now_not_near_start:now_near_patch]))
+        cat_dict['ori_COM_near_patch'].append(np.mean(ori_COM[now_near_patch:now_at_patch]))
+        
+        cat_dict['dist_COM_direct_near_start'].append(np.mean(dist_COM_direct[:now_not_near_start]))
+        cat_dict['dist_COM_direct_in_transit'].append(np.mean(dist_COM_direct[now_not_near_start:now_near_patch]))
+        cat_dict['dist_COM_direct_near_patch'].append(np.mean(dist_COM_direct[now_near_patch:now_at_patch]))
+
+        cat_dict['ori_COM_direct_near_start'].append(np.mean(ori_COM_direct[:now_not_near_start]))
+        cat_dict['ori_COM_direct_in_transit'].append(np.mean(ori_COM_direct[now_not_near_start:now_near_patch]))
+        cat_dict['ori_COM_direct_near_patch'].append(np.mean(ori_COM_direct[now_near_patch:now_at_patch]))
+
+        cat_dict['dist_nearest_near_start'].append(np.mean(dist_nearest[:now_not_near_start]))
+        cat_dict['dist_nearest_in_transit'].append(np.mean(dist_nearest[now_not_near_start:now_near_patch]))
+        cat_dict['dist_nearest_near_patch'].append(np.mean(dist_nearest[now_near_patch:now_at_patch]))
+
+        cat_dict['ori_nearest_near_start'].append(np.mean(ori_nearest[:now_not_near_start]))
+        cat_dict['ori_nearest_in_transit'].append(np.mean(ori_nearest[now_not_near_start:now_near_patch]))
+        cat_dict['ori_nearest_near_patch'].append(np.mean(ori_nearest[now_near_patch:now_at_patch]))
+
+    print(f'counted runs: {count} / {num_runs}')
+
+    avg_near_start_times = sum_near_start_times/count
+    avg_near_patch_times = sum_near_patch_times/count
+    avg_at_patch_times = sum_at_patch_times/count
+    cat_dict['times'] = avg_near_start_times, avg_near_patch_times, avg_at_patch_times
+
+    for data_type in list_data_types:
+
+        if 'dist' in data_type:
+            cat_dict[data_type] = np.mean(cat_dict[data_type])
+        elif 'ori' in data_type:
+            ori = cat_dict[data_type]
+            x_avg = np.mean(np.cos(ori))
+            y_avg = np.mean(np.sin(ori))
+            cat_dict[data_type] = np.arctan2(y_avg, x_avg)
+
+    return cat_dict
 
 
-    ### spatial correlation  - polar hist ###
+def compile_social_orients(exp_name, gen_ext, thresh):
+    data_dir = Path(__file__).parent.parent / r'data/simulation_data/'
+
+    with open(fr'{data_dir}/COMs/{exp_name}_{gen_ext}.bin', 'rb') as f:
+        data = pickle.load(f)
+    with open(fr'{data_dir}/COMs/integrals.bin', 'rb') as f:
+        dist_dict = pickle.load(f)
+
+    dist_dict[exp_name] = form_orientXdist_dict(data, thresh)
+
+    os.remove(fr'{data_dir}/COMs/{exp_name}_{gen_ext}.bin')
+    with open(fr'{data_dir}/COMs/integrals.bin', 'wb') as f:
+        pickle.dump(dist_dict, f)
+    print('dict len: ', len(dist_dict))
+
+
+def plot_social_orient_hist(data_dict, data_type, exp_name, gen_ext, dpi=100):
 
     fig = plt.figure(figsize=(3,3))
     ax2 = plt.subplot(projection='polar')
 
-    dist = dist.flatten()
-    m = np.ma.masked_less(dist, 100)
+    ori = np.array(data_dict[exp_name][data_type])
+    n, bins, patches = circular_hist(ax2, ori, bins=100, offset=np.pi/2, colored=True)
 
-    corr_COM_angle_diff = corr_COM_angle_diff_scaled.transpose().flatten()
-    corr_COM_angle_diff_masked = (1-m.mask)*corr_COM_angle_diff
-    corr_COM_angle_diff_comp = corr_COM_angle_diff_masked[corr_COM_angle_diff_masked != 0]
-
-    # Visualise by area of bins
-    n, bins, patches = circular_hist(ax2, corr_COM_angle_diff_comp, bins=100, offset=np.pi/2, colored=True)
-    # # Visualise by radius of bins
-    # circular_hist(ax[1], corr_init_angle_diff_comp, bins=100, offset=np.pi/2, density=False)
-
-    x_avg = np.mean(np.cos(corr_COM_angle_diff_comp))
-    y_avg = np.mean(np.sin(corr_COM_angle_diff_comp))
+    x_avg = np.mean(np.cos(ori))
+    y_avg = np.mean(np.sin(ori))
     histo_avg = np.arctan2(y_avg, x_avg)
 
     ax2.axvline(histo_avg, color='gray', ls='--')
 
     plt.tight_layout()
-    plt.savefig(fr'{save_name}{extra}_corr_polar_COM_{dpi}.png', dpi=dpi)
+    data_dir = Path(__file__).parent.parent
+    plt.savefig(fr'{data_dir}/{exp_name}_{gen_ext}_{data_type}_{dpi}.png', dpi=dpi)
+    plt.close()
+
+# -------------------------- Social Action Difference -------------------------- #
+
+def build_soc_act_diffs(exp_name, gen_ext, space_step, orient_step, timesteps, extra=''):
+    print(f'building {exp_name} soc_act_diffs')
+
+    data_dir = Path(__file__).parent.parent / r'data/simulation_data/'
+    NN_pv_path = fr'{data_dir}/{exp_name}/{gen_ext}_NNcen_pickle.bin'
+    with open(NN_pv_path,'rb') as f:
+        pv = pickle.load(f)
+    env_path = fr'{data_dir}/{exp_name}/.env'
+    envconf = de.dotenv_values(env_path)
+
+    if extra == '': 
+        extra = envconf['N']
+
+    width, height = tuple(eval(envconf["ENV_SIZE"]))
+    x_min, x_max = 0, width
+    y_min, y_max = 0, height
+    coll_boundary_thickness = int(envconf["RADIUS_AGENT"])*2
+    x_range = np.linspace(x_min + coll_boundary_thickness, 
+                        x_max - coll_boundary_thickness, 
+                        int((width - coll_boundary_thickness*2) / space_step))
+    y_range = np.linspace(y_min + coll_boundary_thickness, 
+                        y_max - coll_boundary_thickness, 
+                        int((height - coll_boundary_thickness*2) / space_step))
+    orient_range = np.arange(0, 2*np.pi, orient_step)
+
+    num_inits = len(x_range) * len(y_range) * len(orient_range)
+    traj_matrix = np.zeros( (num_inits, timesteps, 3) ) # (pos_x, pos_y, soc_act_diff)
+
+    mp_inputs = []
+    seed = 0
+    for x in x_range:
+        for y in y_range:
+            for orient in orient_range:
+                init_info = x, y, orient, timesteps, extra, 'soc_act_diff'
+                mp_inputs.append( (None, pv, None, seed, env_path, init_info, False) ) # model_tuple=None, load_dir=None
+                seed += 1
+
+    with mp.Pool() as pool:
+        results = pool.starmap_async( start, mp_inputs )
+        pool.close()
+        pool.join()
+
+    results_list = results.get()
+    for n, (time_taken, dist_from_patch, output) in enumerate(results_list):
+        traj_matrix[n,:] =  output
+
+    with open(fr'{data_dir}/soc_act_diffs/{exp_name}_{gen_ext}.bin', 'wb') as f:
+        pickle.dump(traj_matrix, f)
+
+
+def plot_soc_act_diffs(exp_name, gen_ext, plot_type='', dpi=50):
+    print(f'traj vecfield - {plot_type} - {exp_name} @ {dpi} dpi')
+
+    data_dir = Path(__file__).parent.parent / r'data/simulation_data/'
+    env_path = fr'{data_dir}/{exp_name}/.env'
+    envconf = de.dotenv_values(env_path)
+    width, height = tuple(eval(envconf["ENV_SIZE"]))
+    x_min, x_max = 0, width
+    y_min, y_max = 0, height
+
+    fig, axes = plt.subplots() 
+    axes.set_xlim(0, x_max)
+    axes.set_ylim(0, y_max)
+    h,w = 5,5
+    l,r,t,b = fig.subplotpars.left, fig.subplotpars.right, fig.subplotpars.top, fig.subplotpars.bottom
+    fig.set_size_inches( float(w)/(r-l) , float(h)/(t-b) )
+
+    save_name = fr'{data_dir}/soc_act_diffs/{exp_name}_{gen_ext}'
+    with open(save_name+'.bin', 'rb') as f:
+        ag_data = pickle.load(f)
+    # print(ag_data.shape)
+    
+    ag_data = ag_data[~np.all(ag_data == 0, axis=2)] # punts zero rows
+    # print(ag_data.shape)
+
+    # delay = 25
+    # x = ag_data[:,delay:,0].flatten()
+    # y = ag_data[:,delay:,1].flatten()
+    # soc_act_diff = ag_data[:,delay:,2].flatten()
+    x = ag_data[:,0]
+    y = height - ag_data[:,1]
+    soc_act_diff = ag_data[:,2]
+
+    num_bins = 25
+    x_bins = np.linspace(0, x_max, num_bins+1)
+    y_bins = np.linspace(0, y_max, num_bins+1)
+
+    if plot_type == 'count':
+        H,_,_ = np.histogram2d(x, y, bins=[x_bins, y_bins])
+
+        X,Y = np.meshgrid(x_bins, y_bins)
+        axes.pcolormesh(X, Y, H.T, cmap='viridis')
+
+    elif plot_type == 'avgact':
+        H_count,_,_ = np.histogram2d(x, y, bins=[x_bins, y_bins])
+        H,_,_ = np.histogram2d(x, y, bins=[x_bins, y_bins], weights=soc_act_diff)
+        H = np.divide(H, H_count, out=np.zeros_like(H), where=H_count!=0)
+        # H = scipy.ndimage.gaussian_filter(H, sigma=2) # smoothen
+
+        mask = np.zeros_like(H_count)
+        mask[H_count < 100] = 1
+        H = np.ma.masked_where(mask == 1, H)
+
+        X,Y = np.meshgrid(x_bins, y_bins)
+        norm = mpl.colors.Normalize(vmin=0, vmax=H.max())
+        axes.pcolormesh(X, Y, H.T, cmap='viridis', norm=norm)
+
+        # print(H.min(),H.max())
+
+    radius = int(envconf["RADIUS_RESOURCE"])
+    x,y = tuple(eval(envconf["RESOURCE_POS"]))
+    axes.add_patch( plt.Circle((x, height-y), radius, edgecolor='k', fill=False, zorder=1) )
+
+    axes.set_xticklabels([])
+    axes.set_yticklabels([])
+    plt.tight_layout()
+
+    plt.savefig(fr'{data_dir}/soc_act_diffs/{exp_name}_{gen_ext}_{plot_type}.png', dpi=dpi)
     plt.close()
 
 # -------------------------- script -------------------------- #
@@ -5471,6 +5781,8 @@ def analyze_gamut(group_type, plot_type):
             p8WF.append((name, data_tuple, fitness, bpdist, label))
         elif 'p8WF' in name:
             p6WF.append((name, data_tuple, fitness, bpdist, label))
+            if label == 'IS':
+                print(name, data_tuple, fitness, bpdist)
         elif 'mlWF' in name:
             p5WF.append((name, data_tuple, fitness, bpdist, label))
         elif 'mWF' in name:
@@ -5600,7 +5912,9 @@ def analyze_gamut(group_type, plot_type):
 
 
     ### plot class fitness distributions ###
-    fig, ax1 = plt.subplots(figsize=(6,4)) 
+    # fig, ax1 = plt.subplots(figsize=(6,4)) 
+    # fig, ax1 = plt.subplots(figsize=(5,3.33))
+    fig, ax1 = plt.subplots(figsize=(4.5,3.5)) 
     cmap = plt.get_cmap('Spectral')
     cmap_points = plt.get_cmap('plasma')
     norm = plt.Normalize(0,500)
@@ -5738,7 +6052,7 @@ def analyze_gamut(group_type, plot_type):
         # vlabs.append(vlabs.pop(0))
         vlabs.insert(0,vlabs.pop(1))
     # ax1.legend(*zip(*vlabs))
-    plt.legend(*zip(*vlabs), loc='upper left').set_zorder(11)
+    plt.legend(*zip(*vlabs), loc='upper right').set_zorder(11)
     # labs = [group_name for group_name,_ in groups]
 
     # ax1.set_xlabel(group_type)
@@ -5747,32 +6061,36 @@ def analyze_gamut(group_type, plot_type):
     # ax1.set_xlim(-width/2 - width/4, g_num - width/2 + 1 + width/4)
 
     if group_type == 'vis':
-        ax1.set_xlabel('Visual Resolution')
+        var = r'$\upsilon$'
+        ax1.set_xlabel(f'Visual Resolution ({var})')
         ax1.set_xticks(np.linspace(0 + width/2, num_groups-1 + width/2, num_groups))
     elif group_type == 'dist':
-        ax1.set_xlabel('Distance Scaling')
+        var = r'$\sigma$'
+        ax1.set_xlabel(f'Distance Scaling ({var})')
         ax1.set_xticks(np.linspace(0 + width, num_groups-1 + width, num_groups))
 
     if plot_type == 'fitness':
-        ax1.set_ylabel('Time Taken to Reach Patch')
+        ax1.set_ylabel('Time to Find Patch')
         ax1.set_ylim(170,580)
+        plt.tight_layout()
         plt.savefig(fr'{data_dir}/group_traj_dists_{group_type}_fitnessbylabel.png', dpi=100)
     elif plot_type == 'basin_patch_dist':
         ax1.set_ylabel('Basin to Patch Distance')
         ax1.set_ylim(-25,850)
+        plt.tight_layout()
         plt.savefig(fr'{data_dir}/group_traj_dists_{group_type}_basinpatch_dist.png', dpi=100)
 
-    # plt.close()
-    plt.show()
+    plt.close()
+    # plt.show()
 
 
 
 def bpd_by_fit(plot_type='scatter'):
 
     data_dir = Path(__file__).parent.parent / r'data/simulation_data/'
-    with open(fr'{data_dir}/traj_matrices/gamut_visall_nodist_labeled.bin', 'rb') as f:
+    with open(fr'{data_dir}/traj_matrices/archive - ISBDDP/gamut_visall_nodist_labeled.bin', 'rb') as f:
         data1 = pickle.load(f)
-    with open(fr'{data_dir}/traj_matrices/gamut_vis8_dist_labeled.bin', 'rb') as f:
+    with open(fr'{data_dir}/traj_matrices/archive - ISBDDP/gamut_vis8_dist_labeled.bin', 'rb') as f:
         data2 = pickle.load(f)
     data = data1 | data2
 
@@ -5790,7 +6108,7 @@ def bpd_by_fit(plot_type='scatter'):
             continue
         bpd = list(data[name][0])[17]
 
-        with open(fr'{data_dir}/{name}/val_matrix_cen.bin','rb') as f:
+        with open(fr'{data_dir}/archive - ISBDDP/{name}/val_matrix_cen.bin','rb') as f:
             val_matrix = pickle.load(f)
         fit = np.mean(val_matrix)
 
@@ -5818,11 +6136,11 @@ def bpd_by_fit(plot_type='scatter'):
     DPBD_bpds_fits = np.array(DPBD_bpds_fits)
 
     if plot_type.startswith('scatter'):
-        fig, ax1 = plt.subplots(figsize=(7,4)) 
+        fig, ax1 = plt.subplots(figsize=(5,3)) 
 
         size = 10
         alpha = 0.3
-        ax1.scatter(IS_bpds_fits[:,0], IS_bpds_fits[:,1], c='tomato', s=size, alpha=alpha, label='Indirect Sequential')
+        ax1.scatter(IS_bpds_fits[:,0], IS_bpds_fits[:,1], c='tomato', s=size, alpha=alpha, label='Indirect Segmented')
         # ax1.scatter(BDIS_bpds_fits[:,0], BDIS_bpds_fits[:,1], c='cornflowerblue', s=size, alpha=alpha, marker=MarkerStyle('o', fillstyle='left'))
         # ax1.scatter(BDIS_bpds_fits[:,0], BDIS_bpds_fits[:,1], c='tomato', s=size, alpha=alpha, marker=MarkerStyle('o', fillstyle='right'))
         ax1.scatter(BD_bpds_fits[:,0], BD_bpds_fits[:,1], c='cornflowerblue', s=size, alpha=alpha, label='Biased Diffusive')
@@ -5835,16 +6153,18 @@ def bpd_by_fit(plot_type='scatter'):
             sns.regplot(x=DP_bpds_fits[:,0], y=DP_bpds_fits[:,1], color='forestgreen', ax=ax1, robust=True, line_kws=dict(alpha=.5), scatter_kws=dict(s=0))
 
         ax1.set_xlabel('Basin Patch Distance')
-        ax1.set_ylabel('Time Taken to Reach Patch')
+        ax1.set_ylabel('Time to Find Patch')
+        ax1.set_ylim([160,600])
 
-        from matplotlib.lines import Line2D
-        leg_ele = [
-            Line2D([0], [0], marker='o', color='w', markerfacecolor='tomato', markersize=7.5, label='Indirect Sequential', alpha=.6),
-            Line2D([0], [0], marker='o', color='w', markerfacecolor='cornflowerblue', markersize=7.5, label='Biased Diffusive', alpha=.6),
-            Line2D([0], [0], marker='o', color='w', markerfacecolor='forestgreen', markersize=7.5, label='Direct Pathing', alpha=.6),
-            ]
-        ax1.legend(handles=leg_ele, loc='upper right')
+        # from matplotlib.lines import Line2D
+        # leg_ele = [
+        #     Line2D([0], [0], marker='o', color='w', markerfacecolor='tomato', markersize=7.5, label='Indirect Segmented', alpha=.6),
+        #     Line2D([0], [0], marker='o', color='w', markerfacecolor='cornflowerblue', markersize=7.5, label='Biased Diffusive', alpha=.6),
+        #     Line2D([0], [0], marker='o', color='w', markerfacecolor='forestgreen', markersize=7.5, label='Direct Pathing', alpha=.6),
+        #     ]
+        # ax1.legend(handles=leg_ele, loc='upper right')
 
+        plt.tight_layout()
         if plot_type == 'scatter': plt.savefig(fr'{data_dir}/group_traj_dists_basinpatchdist_x_fitness.png', dpi=100)
         elif plot_type == 'scatter+line': plt.savefig(fr'{data_dir}/group_traj_dists_basinpatchdist_x_fitness_w_lineartrends.png', dpi=100)
         plt.close()
@@ -5858,7 +6178,7 @@ def bpd_by_fit(plot_type='scatter'):
         H,_,_ = np.histogram2d(BD_bpds_fits[:,0], BD_bpds_fits[:,1], bins=[x_bins, y_bins])
         im = ax1.pcolormesh(X, Y, H.T, cmap='plasma')
         ax1.set_xlabel('Basin Patch Distance')
-        ax1.set_ylabel('Time Taken to Reach Patch')
+        ax1.set_ylabel('Time to Find Patch')
         plt.savefig(fr'{data_dir}/group_traj_dists_basinpatchdist_x_fitness_BDhm.png', dpi=100)
 
         fig, ax1 = plt.subplots(figsize=(7,4)) 
@@ -5868,12 +6188,12 @@ def bpd_by_fit(plot_type='scatter'):
         H,_,_ = np.histogram2d(IS_bpds_fits[:,0], IS_bpds_fits[:,1], bins=[x_bins, y_bins])
         im = ax1.pcolormesh(X, Y, H.T, cmap='plasma')
         ax1.set_xlabel('Basin Patch Distance')
-        ax1.set_ylabel('Time Taken to Reach Patch')
+        ax1.set_ylabel('Time to Find Patch')
         plt.savefig(fr'{data_dir}/group_traj_dists_basinpatchdist_x_fitness_IShm.png', dpi=100)
     
     elif plot_type == 'violin':
 
-        fig, ax1 = plt.subplots(figsize=(4,3)) 
+        fig, ax1 = plt.subplots(figsize=(3,3)) 
         # colors = ['tomato', 'grey', 'cornflowerblue']
         # data = [IS_bpds_fits[:,0], BDIS_bpds_fits[:,0], BD_bpds_fits[:,0]]
         # labels = ['IS', 'BD/IS', 'BD']
@@ -5910,13 +6230,157 @@ def bpd_by_fit(plot_type='scatter'):
 
 
 
+def perturb_by_fit(plot_type='scatter'):
+
+    data_dir = Path(__file__).parent.parent / r'data/simulation_data/'
+    with open(fr'{data_dir}/traj_matrices/archive - ISBDDP/gamut_visall_nodist_labeled.bin', 'rb') as f:
+        data1 = pickle.load(f)
+    with open(fr'{data_dir}/traj_matrices/archive - ISBDDP/gamut_vis8_dist_labeled.bin', 'rb') as f:
+        data2 = pickle.load(f)
+    data = data1 | data2
+
+    BD_fits = []
+    BDIS_fits = []
+    IS_fits = []
+    ISDP_fits = []
+    DP_fits = []
+    DPBD_fits = []
+
+    for name in data.keys():
+
+        if len(data[name][0]) != 18:
+            print(f'skipping {name}')
+            continue
+
+        with open(fr'{data_dir}/archive - ISBDDP/{name}/val_matrix_cen.bin','rb') as f:
+            val_matrix = pickle.load(f)
+        fit = np.mean(val_matrix)
+
+        with open(fr'{data_dir}/archive - ISBDDP/{name}/val_matrix_cen_angle_n05_noise.bin','rb') as f:
+        # with open(fr'{data_dir}/archive - ISBDDP/{name}/val_matrix_cen_angle_n10_noise.bin','rb') as f:
+        # with open(fr'{data_dir}/archive - ISBDDP/{name}/val_matrix_cen_disp-off-patch_perturb.bin','rb') as f:
+            val_matrix = pickle.load(f)
+        fit_perturb = np.mean(val_matrix)
+
+        data_tuple, label = data[name]
+        if label == 'BD':
+            BD_fits.append([fit,fit_perturb])
+        elif label == 'BD/IS':
+            BDIS_fits.append([fit,fit_perturb])
+        elif label == 'IS':
+            IS_fits.append([fit,fit_perturb])
+        elif label == 'IS/DP':
+            ISDP_fits.append([fit,fit_perturb])
+        elif label == 'DP':
+            DP_fits.append([fit,fit_perturb])
+        elif label == 'DP/BD':
+            DPBD_fits.append([fit,fit_perturb])
+
+    BD_fits = np.array(BD_fits)
+    BDIS_fits = np.array(BDIS_fits)
+    IS_fits = np.array(IS_fits)
+    ISDP_fits = np.array(ISDP_fits)
+    DP_fits = np.array(DP_fits)
+    DPBD_fits = np.array(DPBD_fits)
+
+    if plot_type.startswith('scatter'):
+        fig, ax1 = plt.subplots(figsize=(3,3)) 
+
+        ax1.plot([181,566],[181,566], 'k--', alpha=.5)
+
+        size = 10
+        alpha = 0.3
+        ax1.scatter(IS_fits[:,0], IS_fits[:,1], c='tomato', s=size, alpha=alpha, label='Indirect Segmented')
+        # ax1.scatter(BDIS_fits[:,0], BDIS_fits[:,1], c='cornflowerblue', s=size, alpha=alpha, marker=MarkerStyle('o', fillstyle='left'))
+        # ax1.scatter(BDIS_fits[:,0], BDIS_fits[:,1], c='tomato', s=size, alpha=alpha, marker=MarkerStyle('o', fillstyle='right'))
+        ax1.scatter(BD_fits[:,0], BD_fits[:,1], c='cornflowerblue', s=size, alpha=alpha, label='Biased Diffusive')
+        ax1.scatter(DP_fits[:,0], DP_fits[:,1], c='forestgreen', s=size, alpha=alpha, label='Direct Pathing')
+
+        print(IS_fits[:,0].min(),IS_fits[:,0].max(),IS_fits[:,1].min(),IS_fits[:,1].max())
+        print(BD_fits[:,0].min(),BD_fits[:,0].max(),BD_fits[:,1].min(),BD_fits[:,1].max())
+        print(DP_fits[:,0].min(),DP_fits[:,0].max(),DP_fits[:,1].min(),DP_fits[:,1].max())
+
+        if plot_type == 'scatter+line':
+            sns.regplot(x=IS_fits[:,0], y=IS_fits[:,1], color='tomato', ax=ax1, robust=True, line_kws=dict(alpha=.5), scatter_kws=dict(s=0))
+            # sns.regplot(x=BDIS_fits[:,0], y=BDIS_fits[:,1], color='grey', ax=ax1, scatter_kws=dict(s=0))
+            sns.regplot(x=BD_fits[:,0], y=BD_fits[:,1], color='cornflowerblue', ax=ax1, robust=True, line_kws=dict(alpha=.5), scatter_kws=dict(s=0))
+            sns.regplot(x=DP_fits[:,0], y=DP_fits[:,1], color='forestgreen', ax=ax1, robust=True, line_kws=dict(alpha=.5), scatter_kws=dict(s=0))
+
+        ax1.set_xlabel('Time to Find Patch (OG)')
+        ax1.set_ylabel('Time to Find Patch (Perturb)')
+
+        plt.tight_layout()
+        if plot_type == 'scatter': plt.savefig(fr'{data_dir}/group_traj_dists_pertfit.png', dpi=100)
+        elif plot_type == 'scatter+line': plt.savefig(fr'{data_dir}/group_traj_dists_pertfit_w_lineartrends.png', dpi=100)
+        plt.close()
+
+    elif plot_type == 'violin':
+
+        fig, ax1 = plt.subplots(figsize=(3,3))
+
+        colors = ['tomato', 'cornflowerblue', 'forestgreen']
+        labels = ['IS', 'BD', 'DP']
+        width = 0.5
+
+        data = [IS_fits[:,0], BD_fits[:,0], DP_fits[:,0], ]
+        for i,(c,d) in enumerate(zip(colors,data)):
+            l0 = ax1.violinplot(d, 
+                        positions=[i],
+                        widths=width, 
+                        showmedians=True,
+                        showextrema=False,
+                        )
+            for p in l0['bodies']:
+                p.set_facecolor(c)
+                p.set_edgecolor(c)
+            l0['cmedians'].set_edgecolor(c)
+
+            # if len(d) > 1:
+            #     x = beeswarm(d)
+            # else:
+            #     x = 0
+            # ax1.scatter(i + x*width/2, d, c=c, s=1, alpha=1, clip_on=False, zorder=10)
+
+        data = [IS_fits[:,1], BD_fits[:,1], DP_fits[:,1], ]
+        for i,(c,d) in enumerate(zip(colors,data)):
+            l0 = ax1.violinplot(d, 
+                        positions=[i+width],
+                        widths=width, 
+                        showmedians=True,
+                        showextrema=False,
+                        )
+            for p in l0['bodies']:
+                p.set_facecolor(c)
+                p.set_edgecolor(c)
+            l0['cmedians'].set_edgecolor(c)
+
+            # if len(d) > 1:
+            #     x = beeswarm(d)
+            # else:
+            #     x = 0
+            # ax1.scatter(i + .5 + x*width/2, d, c=c, s=1, alpha=1, clip_on=False, zorder=10)
+
+        plt.xticks(np.arange(0, len(labels), 1))
+        ax1.xaxis.set_ticklabels(labels)
+        # ax1.set_xticks([])
+        # ax1.set_xticklabels(labels)
+        ax1.set_xlabel('Class Types')
+        ax1.set_ylabel('Time to Find Patch')
+        # ax1.set_ylim(-20,1020)
+
+        plt.tight_layout()
+        plt.savefig(fr'{data_dir}/group_traj_dists_pertfit_violin.png', dpi=100)
+        plt.close()
+
+
+
 def gamut_2d(data_type_x, data_type_y, group, cluster=None, heatmap=None, sc_type=None, dpi=100):
 
     print(f'plotting {data_type_x} vs {data_type_y} for {group}')
     data_dir = Path(__file__).parent.parent / r'data/simulation_data/'
     # if group == 'main_fig':
     if group == 'gamut_noise' or group == 'gamut_pinball' or group == 'gamut_bound':
-        with open(fr'{data_dir}/traj_matrices/gamut_visall_nodist_labeled.bin', 'rb') as f:
+        with open(fr'{data_dir}/traj_matrices/archive - ISBDDP/gamut_visall_nodist_labeled.bin', 'rb') as f:
             data = pickle.load(f)
         # with open(fr'{data_dir}/traj_matrices/{group}.bin', 'rb') as f:
         #     data = pickle.load(f)
@@ -6024,7 +6488,7 @@ def gamut_2d(data_type_x, data_type_y, group, cluster=None, heatmap=None, sc_typ
         # data_list_str = ['corr_peaks', 'decorr_time', 'histo_avg_init', 'histo_avg_patch', 'histo_peaks_init', 'histo_peaks_patch', 'dirent_init', 'dirent_patch', 'act_mean', 'act_min', 'act_max', 'len_mean', 'len_min', 'len_max', 'de_mean', 'de_min', 'de_max']
 
     elif group == 'gamut_visall_nodist':
-        with open(fr'{data_dir}/traj_matrices/{group}_labeled.bin', 'rb') as f:
+        with open(fr'{data_dir}/traj_matrices/archive - ISBDDP/{group}_labeled.bin', 'rb') as f:
             data = pickle.load(f)
         print(f'data dict len: {len(data)}')
 
@@ -6089,7 +6553,7 @@ def gamut_2d(data_type_x, data_type_y, group, cluster=None, heatmap=None, sc_typ
         data_list_str = ['corr_peaks', 'decorr_time', 'histo_avg_init', 'histo_avg_patch', 'histo_peaks_init', 'histo_peaks_patch', 'dirent_init', 'dirent_patch', 'act_mean', 'act_min', 'act_max', 'len_mean', 'len_min', 'len_max', 'de_mean', 'de_min', 'de_max']
 
     elif group == 'gamut_vis8_dist' or group == 'gamut_vis16_dist' or group == 'gamut_vis32_dist':
-        with open(fr'{data_dir}/traj_matrices/{group}_labeled.bin', 'rb') as f:
+        with open(fr'{data_dir}/traj_matrices/archive - ISBDDP/{group}_labeled.bin', 'rb') as f:
             data = pickle.load(f)
         print(f'data dict len: {len(data)}')
 
@@ -6146,7 +6610,7 @@ def gamut_2d(data_type_x, data_type_y, group, cluster=None, heatmap=None, sc_typ
         data_list_str = ['corr_peaks', 'decorr_time', 'histo_avg_init', 'histo_avg_patch', 'histo_peaks_init', 'histo_peaks_patch', 'dirent_init', 'dirent_patch', 'act_mean', 'act_min', 'act_max', 'len_mean', 'len_min', 'len_max', 'de_mean', 'de_min', 'de_max']
 
     elif group == 'gamut_other':
-        with open(fr'{data_dir}/traj_matrices/{group}_labeled.bin', 'rb') as f:
+        with open(fr'{data_dir}/traj_matrices/archive - ISBDDP/{group}_labeled.bin', 'rb') as f:
             data = pickle.load(f)
         print(f'data dict len: {len(data)}')
 
@@ -6203,9 +6667,9 @@ def gamut_2d(data_type_x, data_type_y, group, cluster=None, heatmap=None, sc_typ
         with open(fr'{data_dir}/traj_matrices/archive - ISBDDP/gamut_vis8_dist_labeled.bin', 'rb') as f:
             data2 = pickle.load(f)
         if group == 'all':
-            with open(fr'{data_dir}/traj_matrices/gamut_vis16_dist_labeled.bin', 'rb') as f:
+            with open(fr'{data_dir}/traj_matrices/archive - ISBDDP/gamut_vis16_dist_labeled.bin', 'rb') as f:
                 data3 = pickle.load(f)
-            with open(fr'{data_dir}/traj_matrices/gamut_vis32_dist_labeled.bin', 'rb') as f:
+            with open(fr'{data_dir}/traj_matrices/archive - ISBDDP/gamut_vis32_dist_labeled.bin', 'rb') as f:
                 data4 = pickle.load(f)
             data = data1 | data2 | data3 | data4
         else:
@@ -6402,10 +6866,9 @@ def gamut_2d(data_type_x, data_type_y, group, cluster=None, heatmap=None, sc_typ
     data_str_x = data_list_str[data_type_x]
     data_str_y = data_list_str[data_type_y]
 
-    # fig, ax1 = plt.subplots(figsize=(6,4)) 
-    fig, ax1 = plt.subplots(figsize=(8,5.5)) 
-    # fig, ax1 = plt.subplots(figsize=(9,6)) 
-    # fig, ax1 = plt.subplots(figsize=(12,8)) 
+    # fig, ax1 = plt.subplots(figsize=(6,4))
+    # fig, ax1 = plt.subplots(figsize=(5.5,3.75))
+    fig, ax1 = plt.subplots(figsize=(5,3.45))
     cmap = plt.get_cmap('Spectral')
 
     if cluster is not None:
@@ -6453,6 +6916,7 @@ def gamut_2d(data_type_x, data_type_y, group, cluster=None, heatmap=None, sc_typ
         for g_num, (group_name, group_data) in enumerate(zip(group_list_str, group_list)):
 
             BD,IS,DP,BD_IS,IS_DP,DP_BD = 0,0,0,0,0,0
+            alp = 0.4
             for (data, run_name, label) in group_data:
 
                 # if np.linalg.norm([data[data_type_x] - 173, data[data_type_y] - .87]) > 5:
@@ -6481,41 +6945,52 @@ def gamut_2d(data_type_x, data_type_y, group, cluster=None, heatmap=None, sc_typ
                 
                 if sc_type == 'label':
                     if label == 'BD':
-                        ax1.scatter(data[data_type_x], data[data_type_y], color='cornflowerblue', alpha=.5)
+                        ax1.scatter(data[data_type_x], data[data_type_y], color='cornflowerblue', alpha=alp)
                         BD += 1
                     elif label == 'IS':
-                        ax1.scatter(data[data_type_x], data[data_type_y], color='tomato', alpha=.5)
+                        ax1.scatter(data[data_type_x], data[data_type_y], color='tomato', alpha=alp)
                         IS += 1
                     elif label == 'DP':
-                        ax1.scatter(data[data_type_x], data[data_type_y], color='forestgreen', alpha=.5)
+                        ax1.scatter(data[data_type_x], data[data_type_y], color='forestgreen', alpha=alp)
                         DP += 1
                     elif label == 'BD/IS':
-                        ax1.scatter(data[data_type_x], data[data_type_y], color='cornflowerblue', marker=MarkerStyle('o', fillstyle='left'), alpha=.5)
-                        ax1.scatter(data[data_type_x], data[data_type_y], color='tomato', marker=MarkerStyle('o', fillstyle='right'), alpha=.5)
+                        ax1.scatter(data[data_type_x], data[data_type_y], color='cornflowerblue', marker=MarkerStyle('o', fillstyle='left'), alpha=alp)
+                        ax1.scatter(data[data_type_x], data[data_type_y], color='tomato', marker=MarkerStyle('o', fillstyle='right'), alpha=alp)
                         BD_IS += 1
                     elif label == 'IS/DP':
-                        ax1.scatter(data[data_type_x], data[data_type_y], color='tomato', marker=MarkerStyle('o', fillstyle='left'), alpha=.5)
-                        ax1.scatter(data[data_type_x], data[data_type_y], color='forestgreen', marker=MarkerStyle('o', fillstyle='right'), alpha=.5)
+                        ax1.scatter(data[data_type_x], data[data_type_y], color='tomato', marker=MarkerStyle('o', fillstyle='left'), alpha=alp)
+                        ax1.scatter(data[data_type_x], data[data_type_y], color='forestgreen', marker=MarkerStyle('o', fillstyle='right'), alpha=alp)
                         IS_DP += 1
                     elif label == 'DP/BD':
-                        ax1.scatter(data[data_type_x], data[data_type_y], color='forestgreen', marker=MarkerStyle('o', fillstyle='left'), alpha=.5)
-                        ax1.scatter(data[data_type_x], data[data_type_y], color='cornflowerblue', marker=MarkerStyle('o', fillstyle='right'), alpha=.5)
+                        ax1.scatter(data[data_type_x], data[data_type_y], color='forestgreen', marker=MarkerStyle('o', fillstyle='left'), alpha=alp)
+                        ax1.scatter(data[data_type_x], data[data_type_y], color='cornflowerblue', marker=MarkerStyle('o', fillstyle='right'), alpha=alp)
                         DP_BD += 1
 
                 elif sc_type == 'fitness':
-                    with open(fr'{data_dir}/{run_name}/val_matrix_cen.bin','rb') as f:
+                    with open(fr'{data_dir}/archive - ISBDDP/{run_name}/val_matrix_cen.bin','rb') as f:
                         val_matrix = pickle.load(f)
                     fitnesses.append(np.mean(val_matrix))
                     # print(run_name, label, np.min(fitnesses), np.max(fitnesses))
-            
+
+                elif sc_type == 'std':
+                    with open(fr'{data_dir}/archive - ISBDDP/{run_name}/val_matrix_cen.bin','rb') as f:
+                        val_matrix = pickle.load(f)
+                    fitnesses.append(np.std(val_matrix))
+
             if sc_type == 'label':
                 print(f'{group_name}: BD,BD_IS,IS,IS_DP,DP_BD,DP: {BD,BD_IS,IS,IS_DP,DP_BD,DP}') # plot order for occurrence bar
             elif sc_type == 'group':
-                ax1.scatter(data_x, data_y, color=cmap(g_num/num_groups), alpha=.5, label=group_name)
+                ax1.scatter(data_x, data_y, color=cmap(g_num/num_groups), alpha=alp, label=group_name)
                 data_x,data_y = [],[]
 
         if sc_type == 'fitness':
-            norm = mpl.colors.Normalize(vmin=180, vmax=500)
+            norm = mpl.colors.Normalize(vmin=250, vmax=400)
+            ax1.scatter(data_x, data_y, c=fitnesses, cmap='plasma', norm=norm, alpha=.5)
+            print(f'fitness range: {np.min(fitnesses), np.max(fitnesses)}')
+            # for x,y,f in zip(data_x, data_y, fitnesses):
+            #     print(x,y,f, np.linalg.norm([x-173,y-.87]))
+        if sc_type == 'std':
+            norm = mpl.colors.Normalize(vmin=100, vmax=200)
             ax1.scatter(data_x, data_y, c=fitnesses, cmap='plasma', norm=norm, alpha=.5)
             print(f'fitness range: {np.min(fitnesses), np.max(fitnesses)}')
             # for x,y,f in zip(data_x, data_y, fitnesses):
@@ -6537,11 +7012,12 @@ def gamut_2d(data_type_x, data_type_y, group, cluster=None, heatmap=None, sc_typ
     ax1.set_xlim([18,227])
     ax1.set_ylim([.3,.9])
     if sc_type == 'group':
-        ax1.legend(loc='lower right', labelspacing=.35)
+        # ax1.legend(loc='lower right', labelspacing=.35)
+        pass
     elif sc_type == 'label':
         from matplotlib.lines import Line2D
         leg_ele = [
-            Line2D([0], [0], marker='o', color='w', markerfacecolor='tomato', markersize=7.5, label='Indirect Sequential', alpha=.6),
+            Line2D([0], [0], marker='o', color='w', markerfacecolor='tomato', markersize=7.5, label='Indirect Segmented', alpha=.6),
             Line2D([0], [0], marker='o', color='w', markerfacecolor='cornflowerblue', markersize=7.5, label='Biased Diffusive', alpha=.6),
             Line2D([0], [0], marker='o', color='w', markerfacecolor='forestgreen', markersize=7.5, label='Direct Pathing', alpha=.6)
             # Line2D([0], [0], marker='o', color='w', markerfacecolor='gold', markersize=7.5, label='IS/DP', alpha=.6),
@@ -6550,8 +7026,9 @@ def gamut_2d(data_type_x, data_type_y, group, cluster=None, heatmap=None, sc_typ
             ]
         ax1.legend(handles=leg_ele, loc='lower right')
 
+    plt.tight_layout()
     plt.savefig(fr'{data_dir}/class_2d_{group}_cluster{cluster}_heatmap{heatmap}_sctyp{sc_type}.png', dpi=dpi)
-    # plt.show()
+    plt.close()
 
 
 # def gamut_2d_iter(data_type_x, data_type_y, sc_type=None, dpi=100):
@@ -6704,7 +7181,7 @@ def gamut_2d(data_type_x, data_type_y, group, cluster=None, heatmap=None, sc_typ
 def gamut_table(group):
 
     data_dir = Path(__file__).parent.parent / r'data/simulation_data/'
-    with open(fr'{data_dir}/traj_matrices/{group}.bin', 'rb') as f:
+    with open(fr'{data_dir}/traj_matrices/archive - ISBDDP/{group}.bin', 'rb') as f:
         data = pickle.load(f)
     print(f'data dict len: {len(data)}')
 
@@ -8100,9 +8577,14 @@ if __name__ == '__main__':
     # orient_step = np.pi/2
 
     # noise_types = [
-    #     (0, 'no_noise'), 
-    #     (0.05, 'angle_n05'), 
-    #     (0.10, 'angle_n10'),
+    #     # (0, 'no_noise'),
+    #     # (0.025, 'angle_n025'),
+    #     # (0.05, 'angle_n05'), 
+    #     # # (0.10, 'angle_n10'),
+    #     (0, 'no_noise'),
+    #     (9, 'angle_n025'),
+    #     (18, 'angle_n05'), 
+    #     # (0.10, 'angle_n10'),
     #     ]
 
     names = []
@@ -8123,9 +8605,9 @@ if __name__ == '__main__':
     #     names.append(f'sc_CNN14_FNN2_p50e20_vis16_PGPE_ss20_mom8_rep{str(i)}')
     # names.append('sc_CNN14_FNN2_p50e20_vis16_PGPE_ss20_mom8_dist_maxWF_n0_rep2')
 
-    # names.append(f'sc_CNN14_FNN2_p50e20_vis8_PGPE_ss20_mom8_rep3')
-    # names.append(f'sc_CNN14_FNN2_p50e20_vis8_PGPE_ss20_mom8_rep15')
-    # names.append(f'sc_CNN14_FNN2_p50e20_vis8_PGPE_ss20_mom8_dist_maxWF_n0_rep10')
+    names.append(f'sc_CNN14_FNN2_p50e20_vis8_PGPE_ss20_mom8_rep3')
+    names.append(f'sc_CNN14_FNN2_p50e20_vis8_PGPE_ss20_mom8_rep15')
+    names.append(f'sc_CNN14_FNN2_p50e20_vis8_PGPE_ss20_mom8_dist_maxWF_n0_rep10')
 
     # names.append('sc_N3_NRW0_ND2_CNN14_FNN16_vis8_rep4') # pure follower - exploit or explore
     # names.append('sc_N3_NRW0_ND2_CNN14_FNN16_vis8_rep6') # follower + nav - BD
@@ -8141,34 +8623,36 @@ if __name__ == '__main__':
     #     'sc_CNN18_FNN2x64_p50e20_vis32_fov97_rep2',
     # ]
 
-
     # for name in names:
     #     # gen, valfit = find_top_val_gen(name, 'cen')
     #     gen, valfit = find_top_val_gen(name, 'cen', archive=True)
-    #     # print(f'{name} @ {gen} w {valfit} fitness')
+    #     print(f'{name} @ {gen} w {valfit} fitness')
 
-        # orient_step = np.pi/8
-        # save_name_traj = fr'{data_dir}/traj_matrices/{name}_{gen}_c{space_step}_o{int(np.pi/orient_step)}_t{timesteps}_cen_e1.bin'
-        # print(f'save as: {save_name_traj}')
-        # traj_exists = False
-        # if os.path.exists(save_name_traj):
-        #     print('traj already built')
-        #     traj_exists = True
-        # else:
-        #     # build_agent_trajs(name, gen, space_step, orient_step, timesteps, feat_out=True)
-        #     build_agent_trajs(name, gen, space_step, orient_step, timesteps, archive=True)
-
-    #     save_name_trajmap = fr'{data_dir}/traj_matrices/{name}_{gen}_c{space_step}_o{int(np.pi/orient_step)}_t{timesteps}_cen_e1_ex_lines'
-    #     # if os.path.exists(save_name_trajmap+'_100.png'):
-    #     #     print('traj already plotted at dpi100')
-    #     if os.path.exists(save_name_trajmap+'_50.png'):
-    #         print('traj already plotted at dpi50')
-    #     # elif os.path.exists(save_name_trajmap+'.png'):
-    #     #     print('traj already plotted')
+    #     orient_step = np.pi/8
+    #     save_name_traj = fr'{data_dir}/traj_matrices/{name}_{gen}_c{space_step}_o{int(np.pi/orient_step)}_t{timesteps}_cen_e1.bin'
+    #     print(f'save as: {save_name_traj}')
+    #     traj_exists = False
+    #     if os.path.exists(save_name_traj):
+    #         print('traj already built')
+    #         traj_exists = True
     #     else:
-    #         plot_agent_trajs(name, gen, space_step, orient_step, timesteps, ex_lines=True, dpi=50)
+    #         # build_agent_trajs(name, gen, space_step, orient_step, timesteps, feat_out=True)
+    #         # build_agent_trajs(name, gen, space_step, orient_step, timesteps, archive=True)
+    #         build_agent_trajs(name, gen, space_step, orient_step, timesteps, archive=True, extra='angle_n05')
+
+    #     # save_name_trajmap = fr'{data_dir}/traj_matrices/{name}_{gen}_c{space_step}_o{int(np.pi/orient_step)}_t{timesteps}_cen_e1_ex_lines'
+    #     # # if os.path.exists(save_name_trajmap+'_100.png'):
+    #     # #     print('traj already plotted at dpi100')
+    #     # if os.path.exists(save_name_trajmap+'_50.png'):
+    #     #     print('traj already plotted at dpi50')
+    #     # # elif os.path.exists(save_name_trajmap+'.png'):
+    #     # #     print('traj already plotted')
+    #     # else:
+    #     #     plot_agent_trajs(name, gen, space_step, orient_step, timesteps, ex_lines=True, dpi=50)
     #     # plot_agent_trajs(name, gen, space_step, orient_step, timesteps, ex_lines=True, archive=True, dpi=50)
-    #     # plot_agent_trajs(name, gen, space_step, orient_step, timesteps, ex_lines=True, archive=True, dpi=100)
+    #     plot_agent_trajs(name, gen, space_step, orient_step, timesteps, ex_lines=True, archive=True, extra='angle_n05', dpi=100)
+
+        # plot_agent_valnoise_dists(name, noise_types, archive=True, dpi=100)
     
         # plot_agent_trajs(name, gen, space_step, orient_step, timesteps, extra='3d', dpi=50)
 
@@ -8189,20 +8673,21 @@ if __name__ == '__main__':
         # plot_traj_vecfield(name, gen, space_step, orient_step, timesteps, plot_type=f'_avgact', archive=True, dpi=dpi)
         # plot_traj_vecfield(name, gen, space_step, orient_step, timesteps, plot_type=f'_avgori', archive=True, dpi=dpi)
 
-        # # activs = 4
-        # # for a in range(activs):
-        # # for a in [0,1,2,3,5]:
+        # activs = 4
+        # for a in range(activs):
+        # for a in [0,1,2,3,5]:
         # for a in [5]:
-        #     # plot_traj_vecfield(name, gen, space_step, orient_step, timesteps, plot_type=f'_avgactiv{a}', archive=True, dpi=dpi)
-        #     plot_traj_vecfield(name, gen, space_step, orient_step, timesteps, plot_type=f'_tuning{a}0', archive=True, dpi=dpi)
-        #     # plot_traj_vecfield(name, gen, space_step, orient_step, timesteps, plot_type=f'_tuning{a}1', archive=True, dpi=dpi)
-        #     # plot_traj_vecfield(name, gen, space_step, orient_step, timesteps, plot_type=f'_tuning{a}2', archive=True, dpi=dpi)
-        #     # plot_traj_vecfield(name, gen, space_step, orient_step, timesteps, plot_type=f'_tuning{a}3', archive=True, dpi=dpi)
-        #     # plot_traj_vecfield(name, gen, space_step, orient_step, timesteps, plot_type=f'_tuning{a}4', archive=True, dpi=dpi)
-        #     # oris = 8
-        #     # for o in range(oris):
-        #     #     plot_traj_vecfield(name, gen, space_step, orient_step, timesteps, plot_type=f'_avgactiv_by_ori{a}{o}', archive=True, dpi=dpi)
-        # # plot_traj_vecfield(name, gen, space_step, orient_step, timesteps, plot_type=f'_avgorilen', archive=True, dpi=dpi) # quiver only
+        # a = 0
+        # plot_traj_vecfield(name, gen, space_step, orient_step, timesteps, plot_type=f'_avgactiv{a}', archive=True, dpi=dpi)
+        # plot_traj_vecfield(name, gen, space_step, orient_step, timesteps, plot_type=f'_tuning{a}0', archive=True, dpi=dpi)
+        # plot_traj_vecfield(name, gen, space_step, orient_step, timesteps, plot_type=f'_tuning{a}1', archive=True, dpi=dpi)
+        # plot_traj_vecfield(name, gen, space_step, orient_step, timesteps, plot_type=f'_tuning{a}2', archive=True, dpi=dpi)
+        # plot_traj_vecfield(name, gen, space_step, orient_step, timesteps, plot_type=f'_tuning{a}3', archive=True, dpi=dpi)
+        # plot_traj_vecfield(name, gen, space_step, orient_step, timesteps, plot_type=f'_tuning{a}4', archive=True, dpi=dpi)
+        # oris = 8
+        # for o in range(oris):
+        #     plot_traj_vecfield(name, gen, space_step, orient_step, timesteps, plot_type=f'_avgactiv_by_ori{a}{o}', archive=True, dpi=dpi)
+        # plot_traj_vecfield(name, gen, space_step, orient_step, timesteps, plot_type=f'_avgorilen', archive=True, dpi=dpi) # quiver only
 
 
 
@@ -8218,94 +8703,96 @@ if __name__ == '__main__':
         #     min_action, max_action = act_matrix.min(), act_matrix.max()
         # else:
         #     build_action_matrix(name, gen, space_step, orient_step, archive=True)
-        # # build_action_matrix(name, gen, space_step, orient_step, archive=True, feat_out=True)
+        # save_name_act = fr'{data_dir}/action_maps/{name}_{gen}_c{space_step}_o{int(np.pi/orient_step)}_activs.bin'
+        # print(f'save as: {save_name_act}')
+        # if os.path.exists(save_name_act):
+        #     print('action matrix already built')
+        #     action_exists = True
+        #     with open(save_name_act, 'rb') as f:
+        #         act_matrix = pickle.load(f)
+        #     min_action, max_action = act_matrix.min(), act_matrix.max()
+        # else:
+        #     build_action_matrix(name, gen, space_step, orient_step, archive=True, feat_out=True)
 
-        # plot_action_vecfield(name, gen, space_step, orient_step=np.pi/32, plot_type='_avg', colored='len', archive=True, dpi=dpi)
-        # plot_action_vecfield(name, gen, space_step, orient_step=np.pi/32, plot_type='_avg', colored='ori', archive=True, dpi=dpi)
+        # # plot_action_vecfield(name, gen, space_step, orient_step=np.pi/32, plot_type='_avg', colored='len', archive=True, dpi=dpi)
+        # # plot_action_vecfield(name, gen, space_step, orient_step=np.pi/32, plot_type='_avg', colored='ori', archive=True, dpi=dpi)
 
         # # activs = 6
         # # for a in range(activs)
-        # for a in [0,1,2,3,5]:
-        # for a in [5]:
-            # plot_action_vecfield(name, gen, space_step, orient_step=np.pi/32, plot_type=f'_tuning{a}0', archive=True, dpi=dpi) # CNN outputs - goal
-            # for i in [1,2,3,4]:
-            #     plot_action_vecfield(name, gen, space_step, orient_step=np.pi/32, plot_type=f'_tuning{a}{i}', archive=True, dpi=dpi) # CNN outputs
+        # # for a in [0,1,2,3,5]:
+        # a = 5
+        # plot_action_vecfield(name, gen, space_step, orient_step=np.pi/32, plot_type=f'_tuning{a}0', archive=True, dpi=dpi) # CNN outputs (goal direction)
+        # # for i in [1,2,3,4]:
+        # #     plot_action_vecfield(name, gen, space_step, orient_step=np.pi/32, plot_type=f'_tuning{a}{i}', archive=True, dpi=dpi) # CNN outputs
 
 
         # plot_action_vecfield(name, gen, space_step, orient_step=np.pi/32, plot_type='_avgact', archive=True, dpi=dpi)
         # for ind in range(8):
         #     plot_action_vecfield(name, gen, space_step, orient_step=np.pi/32, plot_type=f'_avgact_by_ori{ind}', archive=True, dpi=dpi)
-        # a = 5
-        # plot_action_vecfield(name, gen, space_step, orient_step=np.pi/32, plot_type=f'_avgact{a}', archive=True, dpi=dpi)
-        # for ind in range(8):
-        #     plot_action_vecfield(name, gen, space_step, orient_step=np.pi/32, plot_type=f'_avgact_by_ori{a}{ind}', archive=True, dpi=dpi)
-        # plot_action_vecfield(name, gen, space_step, orient_step=np.pi/32, plot_type=f'_avg5', archive=True, dpi=dpi) # quiver only
+        # # a = 5
+        # # plot_action_vecfield(name, gen, space_step, orient_step=np.pi/32, plot_type=f'_avgact{a}', archive=True, dpi=dpi)
+        # # for ind in range(8):
+        # #     plot_action_vecfield(name, gen, space_step, orient_step=np.pi/32, plot_type=f'_avgact_by_ori{a}{ind}', archive=True, dpi=dpi)
+        # # plot_action_vecfield(name, gen, space_step, orient_step=np.pi/32, plot_type=f'_avg5', archive=True, dpi=dpi) # quiver only
 
 
     names = []
+    dpi = 50
     # names.append('sc_N6_NRW5_ND0_CNN14_FNN16_vis8_rep37') # no perf + no spatial
     # names.append('sc_N4_NRW2_ND1_CNN14_FNN16_vis8_rep18') # spatial only
     # names.append('sc_N6_NRW1_ND4_CNN14_FNN16_vis8_rep35') # perf only (BD)
     # names.append('sc_N6_NRW2_ND3_CNN14_FNN16_vis8_rep33') # perf + weak spatial (hybrid)
-    # names.append('sc_N5_NRW2_ND2_CNN14_FNN16_vis8_rep31') # perf + strong spatial + discernment (only exploiter) --> not in list
+    # # names.append('sc_N5_NRW2_ND2_CNN14_FNN16_vis8_rep31') # perf + strong spatial + discernment (only exploiter) --> not in list
     # names.append('sc_N3_NRW0_ND2_CNN14_FNN16_vis8_rep18') # perf + strong spatial + some discernment (explorer also, but less)
+    # # nocoll
+    # # # names.append('sc_N6_NRW1_ND4_CNN14_FNN16_vis8_nocoll_rep14') # perf only --> rescinded
+    # # # names.append('sc_N6_NRW0_ND5_CNN14_FNN16_vis8_nocoll_rep33') # perf + med spatial --> rescinded
+    # # names.append('sc_N6_NRW1_ND4_CNN14_FNN16_vis8_nocoll_rep30') # perf + low spatial
+    # # names.append('sc_N5_NRW0_ND4_CNN14_FNN16_vis8_nocoll_rep3') # perf + med spatial
+    # # names.append('sc_N6_NRW3_ND2_CNN14_FNN16_vis8_nocoll_rep25') # perf + strong spatial
+    # names.append('sc_N6_NRW3_ND2_CNN14_FNN16_vis8_nocoll_rep18')
+    # names.append('sc_N6_NRW1_ND4_CNN14_FNN16_vis8_nocoll_rep39')
+    # names.append('sc_N6_NRW0_ND5_CNN14_FNN16_vis8_nocoll_rep33')
+    # # collinput
+    # # names.append('sc_N5_NRW1_ND3_CNN14_FNN16_vis8_collinput_rep34') # perf + low spatial
+    # # names.append('sc_N5_NRW0_ND4_CNN14_FNN16_vis8_collinput_rep16') # perf + med spatial
+    # # names.append('sc_N5_NRW0_ND4_CNN14_FNN16_vis8_collinput_rep31') # perf + strong spatial
+    # names.append('sc_N6_NRW2_ND3_CNN14_FNN16_vis8_collinput_rep14')
+    # names.append('sc_N6_NRW1_ND4_CNN14_FNN16_vis8_collinput_rep11')
+    # names.append('sc_N6_NRW0_ND5_CNN14_FNN16_vis8_collinput_rep7')
+    # # Sinit
+    # # # # names.append('sc_N6_NRW0_ND5_CNN14_FNN16_vis8_SinitAg100_rep1') # redacted
+    # # # # names.append('sc_N6_NRW0_ND5_CNN14_FNN16_vis8_SinitAg100_rep33') # redacted
+    # # names.append('sc_N5_NRW2_ND2_CNN14_FNN16_vis8_SinitAg100_rep9') # perf + low spatial
+    # # names.append('sc_N6_NRW1_ND4_CNN14_FNN16_vis8_SinitAg100_rep4') # perf + med spatial
+    # # names.append('sc_N6_NRW0_ND5_CNN14_FNN16_vis8_SinitAg100_rep35') # perf + strong spatial
+    # names.append('sc_N6_NRW4_ND1_CNN14_FNN16_vis8_SinitAg100_rep34')
+    # names.append('sc_N6_NRW3_ND2_CNN14_FNN16_vis8_SinitAg100_rep21')
+    # names.append('sc_N6_NRW2_ND3_CNN14_FNN16_vis8_SinitAg100_rep31')
+    # # 6x1
+    # names.append('sc_N6x1_5-15_NRW0_CNN14_FNN16_vis8_SinitAg100_rep9')
+    # names.append('sc_N6x1_10-10_NRW0_CNN14_FNN16_vis8_SinitAg100_rep5')
+    # names.append('sc_N6x1_15-5_NRW0_CNN14_FNN16_vis8_SinitAg100_rep32')
 
-    # # names.append('sc_N6_NRW1_ND4_CNN14_FNN16_vis8_nocoll_rep14') # perf only --> rescinded
-    # names.append('sc_N6_NRW1_ND4_CNN14_FNN16_vis8_nocoll_rep30') # perf + low spatial
-    # names.append('sc_N6_NRW0_ND5_CNN14_FNN16_vis8_nocoll_rep33') # perf + med spatial
-    # names.append('sc_N6_NRW3_ND2_CNN14_FNN16_vis8_nocoll_rep25') # perf + strong spatial
+    # tails
+    # names.append('sc_N3_NRW0_ND2_CNN14_FNN16_vis8_rep11')
+    # names.append('sc_N3_NRW1_ND1_CNN14_FNN16_vis8_rep6')
+    # names.append('sc_N5_NRW2_ND2_CNN14_FNN16_vis8_rep8')
+    # names.append('sc_N5_NRW0_ND4_CNN14_FNN16_vis8_nocoll_rep7')
+    # names.append('sc_N5_NRW0_ND4_CNN14_FNN16_vis8_nocoll_rep24')
+    # names.append('sc_N6_NRW0_ND5_CNN14_FNN16_vis8_nocoll_rep8')
+    # names.append('sc_N6_NRW0_ND5_CNN14_FNN16_vis8_nocoll_rep31')
+    # names.append('sc_N6_NRW1_ND4_CNN14_FNN16_vis8_nocoll_rep17')
+    # names.append('sc_N6_NRW2_ND3_CNN14_FNN16_vis8_nocoll_rep25')
+    # names.append('sc_N4_NRW1_ND2_CNN14_FNN16_vis8_SinitAg100_rep0')
 
-    # # names.append('sc_N6_NRW0_ND5_CNN14_FNN16_vis8_SinitAg100_rep1') # redacted
-    # # names.append('sc_N6_NRW0_ND5_CNN14_FNN16_vis8_SinitAg100_rep33') # redacted
-    # names.append('sc_N5_NRW2_ND2_CNN14_FNN16_vis8_SinitAg100_rep9') # perf + low spatial
-    # names.append('sc_N6_NRW1_ND4_CNN14_FNN16_vis8_SinitAg100_rep4') # perf + med spatial
-    # names.append('sc_N6_NRW0_ND5_CNN14_FNN16_vis8_SinitAg100_rep35') # perf + strong spatial
-
-    # names.append('sc_N5_NRW1_ND3_CNN14_FNN16_vis8_collinput_rep34') # perf + low spatial
-    # names.append('sc_N5_NRW0_ND4_CNN14_FNN16_vis8_collinput_rep16') # perf + med spatial
-    # names.append('sc_N5_NRW0_ND4_CNN14_FNN16_vis8_collinput_rep31') # perf + strong spatial
-
-    # names.append('sc_N6_NRW0_ND5_CNN14_FNN16_vis8_rep0')
-    # # names.append('sc_N6_NRW1_ND4_CNN14_FNN16_vis8_rep0')
-    # # names.append('sc_N6_NRW2_ND3_CNN14_FNN16_vis8_rep0')
-    # # names.append('sc_N6_NRW3_ND2_CNN14_FNN16_vis8_rep0')
-    # # names.append('sc_N6_NRW4_ND1_CNN14_FNN16_vis8_rep0')
-    # names.append('sc_N6_NRW5_ND0_CNN14_FNN16_vis8_rep0')
-    # # names.append('sc_N5_NRW0_ND4_CNN14_FNN16_vis8_rep0')
-    # # names.append('sc_N5_NRW1_ND3_CNN14_FNN16_vis8_rep0')
-    # # names.append('sc_N5_NRW2_ND2_CNN14_FNN16_vis8_rep0')
-    # # names.append('sc_N5_NRW3_ND1_CNN14_FNN16_vis8_rep0')
-    # # names.append('sc_N5_NRW4_ND0_CNN14_FNN16_vis8_rep0')
-    # # names.append('sc_N4_NRW0_ND3_CNN14_FNN16_vis8_rep0')
-    # # names.append('sc_N4_NRW1_ND2_CNN14_FNN16_vis8_rep0')
-    # # names.append('sc_N4_NRW2_ND1_CNN14_FNN16_vis8_rep0')
-    # # names.append('sc_N4_NRW3_ND0_CNN14_FNN16_vis8_rep0')
-    # # names.append('sc_N3_NRW0_ND2_CNN14_FNN16_vis8_rep0')
-    # # names.append('sc_N3_NRW1_ND1_CNN14_FNN16_vis8_rep0')
-    # # names.append('sc_N3_NRW2_ND0_CNN14_FNN16_vis8_rep0')
-    # names.append('sc_N2_NRW0_ND1_CNN14_FNN16_vis8_rep0')
-    # names.append('sc_N2_NRW1_ND0_CNN14_FNN16_vis8_rep0')
-
-    # names.append('sc_N6_NRW0_ND5_CNN14_FNN16_vis8_SinitAg100_rep0')
-    # # names.append('sc_N6_NRW1_ND4_CNN14_FNN16_vis8_SinitAg100_rep0')
-    # # names.append('sc_N6_NRW2_ND3_CNN14_FNN16_vis8_SinitAg100_rep0')
-    # # names.append('sc_N6_NRW3_ND2_CNN14_FNN16_vis8_SinitAg100_rep0')
-    # # names.append('sc_N6_NRW4_ND1_CNN14_FNN16_vis8_SinitAg100_rep0')
-    # names.append('sc_N6_NRW5_ND0_CNN14_FNN16_vis8_SinitAg100_rep0')
-    # # names.append('sc_N5_NRW0_ND4_CNN14_FNN16_vis8_SinitAg100_rep0')
-    # # names.append('sc_N5_NRW1_ND3_CNN14_FNN16_vis8_SinitAg100_rep0')
-    # # names.append('sc_N5_NRW2_ND2_CNN14_FNN16_vis8_SinitAg100_rep0')
-    # # names.append('sc_N5_NRW3_ND1_CNN14_FNN16_vis8_SinitAg100_rep0')
-    # # names.append('sc_N5_NRW4_ND0_CNN14_FNN16_vis8_SinitAg100_rep0')
-    # # names.append('sc_N4_NRW0_ND3_CNN14_FNN16_vis8_SinitAg100_rep0')
-    # # names.append('sc_N4_NRW1_ND2_CNN14_FNN16_vis8_SinitAg100_rep0')
-    # # names.append('sc_N4_NRW2_ND1_CNN14_FNN16_vis8_SinitAg100_rep0')
-    # # names.append('sc_N4_NRW3_ND0_CNN14_FNN16_vis8_SinitAg100_rep0')
-    # # names.append('sc_N3_NRW0_ND2_CNN14_FNN16_vis8_SinitAg100_rep0')
-    # # names.append('sc_N3_NRW1_ND1_CNN14_FNN16_vis8_SinitAg100_rep0')
-    # # names.append('sc_N3_NRW2_ND0_CNN14_FNN16_vis8_SinitAg100_rep0')
-    # names.append('sc_N2_NRW0_ND1_CNN14_FNN16_vis8_SinitAg100_rep0')
-    # names.append('sc_N2_NRW1_ND0_CNN14_FNN16_vis8_SinitAg100_rep0')
+    n = 40
+    for name in [f'sc_N6x1_10-10_NRW0_CNN14_FNN16_vis8_SinitAg100_rep{x}' for x in range(n)]:
+        names.append(name)
+    for name in [f'sc_N6x1_15-5_NRW0_CNN14_FNN16_vis8_SinitAg100_rep{x}' for x in range(n)]:
+        names.append(name)
+    for name in [f'sc_N6x1_5-15_NRW0_CNN14_FNN16_vis8_SinitAg100_rep{x}' for x in range(n)]:
+        names.append(name)
 
     # idx = int(sys.argv[1])-1
     # name = names[idx]
@@ -8331,25 +8818,32 @@ if __name__ == '__main__':
         #     # build_agent_trajs(name, gen, space_step, orient_step, timesteps, feat_out=True)
         # save_name_traj = fr'{data_dir}/traj_matrices/{name}_{gen}_c{space_step}_o{int(np.pi/orient_step)}_t{timesteps}_cen_e1_nosocial.bin'
         # if not os.path.exists(save_name_traj):
-        #     # build_agent_trajs(name, gen, space_step, orient_step, timesteps, extra='nosocial')
-        #     build_agent_trajs(name, gen, space_step, orient_step, timesteps, extra='nosocial', feat_out=True)
+        #     build_agent_trajs(name, gen, space_step, orient_step, timesteps, extra='nosocial')
+        #     # build_agent_trajs(name, gen, space_step, orient_step, timesteps, extra='nosocial', feat_out=True)
         # save_name_traj = fr'{data_dir}/traj_matrices/{name}_{gen}_c{space_step}_o{int(np.pi/orient_step)}_t{timesteps}_cen_e1_ghost_exploiter.bin'
         # if not os.path.exists(save_name_traj):
-        #     # build_agent_trajs(name, gen, space_step, orient_step, timesteps, extra='ghost_exploiter')
-        #     build_agent_trajs(name, gen, space_step, orient_step, timesteps, extra='ghost_exploiter', feat_out=True)
+        #     build_agent_trajs(name, gen, space_step, orient_step, timesteps, extra='ghost_exploiter')
+        #     # build_agent_trajs(name, gen, space_step, orient_step, timesteps, extra='ghost_exploiter', feat_out=True)
         # save_name_traj = fr'{data_dir}/traj_matrices/{name}_{gen}_c{space_step}_o{int(np.pi/orient_step)}_t{timesteps}_cen_e1_ghost_explorer.bin'
         # if not os.path.exists(save_name_traj):
-        #     # build_agent_trajs(name, gen, space_step, orient_step, timesteps, extra='ghost_explorer')
-        #     build_agent_trajs(name, gen, space_step, orient_step, timesteps, extra='ghost_explorer', feat_out=True)
-        # build_agent_trajs(name, gen, space_step, orient_step, timesteps, feat_out=True)
-        # build_agent_trajs(name, gen, space_step, orient_step, timesteps, extra='nosocial', feat_out=True)
-        # build_agent_trajs(name, gen, space_step, orient_step, timesteps, extra='ghost_exploiter', feat_out=True)
-        # build_agent_trajs(name, gen, space_step, orient_step, timesteps, extra='ghost_explorer', feat_out=True)
+        #     build_agent_trajs(name, gen, space_step, orient_step, timesteps, extra='ghost_explorer')
+        #     # build_agent_trajs(name, gen, space_step, orient_step, timesteps, extra='ghost_explorer', feat_out=True)
+        # build_agent_trajs(name, gen, space_step, orient_step, timesteps)
+        # build_agent_trajs(name, gen, space_step, orient_step, timesteps, extra='nosocial')
+        # # build_agent_trajs(name, gen, space_step, orient_step, timesteps, extra='ghost_exploiter')
+        # # build_agent_trajs(name, gen, space_step, orient_step, timesteps, extra='ghost_explorer')
+        # build_agent_trajs(name, gen, space_step, orient_step, timesteps, extra='locpert-600600')
 
-    #     for test in ['','nosocial','ghost_exploiter','ghost_explorer']:
-    #         plot_agent_trajs(name, gen, space_step, orient_step, timesteps, ex_lines=True, dpi=50, extra=test)
-    #         for a in range(16):
-    #             plot_traj_vecfield(name, gen, space_step, orient_step, timesteps, plot_type=f'_avgactiv{a+4}', dpi=50, extra=test)
+        # plot_agent_trajs(name, gen, space_step, orient_step, timesteps, ex_lines=True, dpi=dpi)
+        # plot_agent_trajs(name, gen, space_step, orient_step, timesteps, ex_lines=True, dpi=dpi, extra='nosocial')
+        # # plot_agent_trajs(name, gen, space_step, orient_step, timesteps, ex_lines=True, dpi=dpi, extra='ghost_exploiter')
+        # # plot_agent_trajs(name, gen, space_step, orient_step, timesteps, ex_lines=True, dpi=dpi, extra='ghost_explorer')
+        # plot_agent_trajs(name, gen, space_step, orient_step, timesteps, ex_lines=True, dpi=dpi, extra='locpert-600600')
+
+        # for test in ['','nosocial','ghost_exploiter','ghost_explorer']:
+        #     plot_agent_trajs(name, gen, space_step, orient_step, timesteps, ex_lines=True, dpi=50, extra=test)
+        #     for a in range(16):
+        #         plot_traj_vecfield(name, gen, space_step, orient_step, timesteps, plot_type=f'_avgactiv{a+4}', dpi=50, extra=test)
 
     #     JS_mean_OGNS,_,_ = plot_traj_vecfield_perturb_div(name, gen, space_step, orient_step, timesteps, plot_type='JS', dpi=50, base_cond='nosocial', perturb_cond='')
     #     JS_mean_NSET,_,_ = plot_traj_vecfield_perturb_div(name, gen, space_step, orient_step, timesteps, plot_type='JS', dpi=50, base_cond='nosocial', perturb_cond='ghost_exploiter', mask_cond='')
@@ -8363,19 +8857,6 @@ if __name__ == '__main__':
     #         for test in ['','nosocial','ghost_exploiter','ghost_explorer']:
     #             plot_traj_vecfield(name, gen, space_step, orient_step, timesteps, plot_type=plot, dpi=50, extra=test)
 
-        # save_name_traj = fr'{data_dir}/traj_matrices/{name}_{gen}_c{space_step}_o{int(np.pi/orient_step)}_t{timesteps}_cen_e1.bin'
-        # if os.path.exists(save_name_traj):
-        #     os.remove(save_name_traj)
-        # save_name_traj = fr'{data_dir}/traj_matrices/{name}_{gen}_c{space_step}_o{int(np.pi/orient_step)}_t{timesteps}_cen_e1_nosocial.bin'
-        # if os.path.exists(save_name_traj):
-        #     os.remove(save_name_traj)
-        # save_name_traj = fr'{data_dir}/traj_matrices/{name}_{gen}_c{space_step}_o{int(np.pi/orient_step)}_t{timesteps}_cen_e1_ghost_exploiter.bin'
-        # if os.path.exists(save_name_traj):
-        #     os.remove(save_name_traj)
-        # save_name_traj = fr'{data_dir}/traj_matrices/{name}_{gen}_c{space_step}_o{int(np.pi/orient_step)}_t{timesteps}_cen_e1_ghost_explorer.bin'
-        # if os.path.exists(save_name_traj):
-        #     os.remove(save_name_traj)
-
     # name = 'sc_N6_NRW0_ND5_CNN14_FNN16_vis8_rep0'
     # # angles = [.0125, .025, .05, .1, .2, .3, .4]
     # # angles = [.15, .25]
@@ -8384,7 +8865,7 @@ if __name__ == '__main__':
     # for angle in angles:
     #     gen, valfit = find_top_val_gen(name, 'cen')
     #     build_agent_spins(name, gen, angle)
-    # plot_spin_chart()
+    plot_spin_chart()
 
 
     ### ------ views/phys resolution scaling ------- ###
@@ -8819,7 +9300,7 @@ if __name__ == '__main__':
     n = 40
     names = []
 
-    # for name in [f'sc_N6_NRW0_ND5_CNN14_FNN16_vis8_rep{x+40}' for x in range(n)]:
+    # for name in [f'sc_N6_NRW0_ND5_CNN14_FNN16_vis8_rep{x}' for x in range(n)]:
     #     names.append(name)
     # for name in [f'sc_N6_NRW1_ND4_CNN14_FNN16_vis8_rep{x}' for x in range(n)]:
     #     names.append(name)
@@ -8835,13 +9316,13 @@ if __name__ == '__main__':
     #     names.append(name)
     # for name in [f'sc_N5_NRW1_ND3_CNN14_FNN16_vis8_rep{x}' for x in range(n)]:
     #     names.append(name)
-    # for name in [f'sc_N5_NRW2_ND2_CNN14_FNN16_vis8_rep{x}' for x in range(n)]:
+    # for name in [f'sc_N5_NRW2_ND2_CNN14_FNN16_vis8_rep{x}' for x in range(n)]: #
     #     names.append(name)
     # for name in [f'sc_N5_NRW3_ND1_CNN14_FNN16_vis8_rep{x}' for x in range(n)]:
     #     names.append(name)
     # for name in [f'sc_N5_NRW4_ND0_CNN14_FNN16_vis8_rep{x}' for x in range(n)]:
     #     names.append(name)
-    # for name in [f'sc_N4_NRW0_ND3_CNN14_FNN16_vis8_rep{x+40}' for x in range(n)]:
+    # for name in [f'sc_N4_NRW0_ND3_CNN14_FNN16_vis8_rep{x}' for x in range(n)]:
     #     names.append(name)
     # for name in [f'sc_N4_NRW1_ND2_CNN14_FNN16_vis8_rep{x}' for x in range(n)]:
     #     names.append(name)
@@ -8907,12 +9388,12 @@ if __name__ == '__main__':
     # for name in [f'sc_N21_NRW20_ND0_CNN14_FNN16_vis8_rep{x}' for x in range(n)]:
     #     names.append(name)
 
-    for name in [f'sc_N11_NRW0_ND10_CNN14_FNN16_vis8_rep{x}' for x in range(n)]:
-        names.append(name)
-    for name in [f'sc_N16_NRW0_ND15_CNN14_FNN16_vis8_rep{x}' for x in range(n)]:
-        names.append(name)
-    for name in [f'sc_N21_NRW0_ND20_CNN14_FNN16_vis8_rep{x}' for x in range(n)]:
-        names.append(name)
+    # for name in [f'sc_N11_NRW0_ND10_CNN14_FNN16_vis8_rep{x}' for x in range(n)]:
+    #     names.append(name)
+    # for name in [f'sc_N16_NRW0_ND15_CNN14_FNN16_vis8_rep{x}' for x in range(n)]:
+    #     names.append(name)
+    # for name in [f'sc_N21_NRW0_ND20_CNN14_FNN16_vis8_rep{x}' for x in range(n)]:
+    #     names.append(name)
 
     # for name in [f'sc_N6_NRW0_ND5_CNN14_FNN16_vis8_nocoll_rep{x}' for x in range(n)]:
     #     names.append(name)
@@ -9011,9 +9492,6 @@ if __name__ == '__main__':
     # for name in [f'sc_N2_NRW1_ND0_CNN14_FNN16_vis8_SinitAg100_rep{x}' for x in range(n)]:
     #     names.append(name)
 
-    # for name in [f'sc_N6_NRW0_ND5_CNN14_FNN16_vis8_SinitAg100_collinput_rep{x}' for x in range(n)]:
-    #     names.append(name)
-
     # for name in [f'sc_N6_NRW0_ND5_CNN14_FNN16_vis8_collinput_rep{x}' for x in range(n)]:
     #     names.append(name)
     # for name in [f'sc_N6_NRW1_ND4_CNN14_FNN16_vis8_collinput_rep{x}' for x in range(n)]:
@@ -9055,19 +9533,22 @@ if __name__ == '__main__':
     # for name in [f'sc_N2_NRW1_ND0_CNN14_FNN16_vis8_collinput_rep{x}' for x in range(n)]:
     #     names.append(name)
 
-    with open(fr'{data_dir}/traj_matrices/gamut_social.bin', 'rb') as f:
-        data = pickle.load(f)
+    # for name in [f'sc_N6x1_NRW0_CNN14_FNN16_vis8_SinitAg100_rep{x}' for x in range(n)]:
+    #     names.append(name)
+
+    # with open(fr'{data_dir}/traj_matrices/gamut_social.bin', 'rb') as f:
+    #     data = pickle.load(f)
 
     # for name in names:
     #     print(name, len(data[name]))
 
-    size = 2
-    idx = int(sys.argv[1])-1
-    names = names[idx*size:(idx+1)*size]
-    print(f'running name indices {idx*size}:{(idx+1)*size}')
-    print(f'on {platform.node()}')
+    # size = 2
+    # idx = int(sys.argv[1])-1
+    # names = names[idx*size:(idx+1)*size]
+    # print(f'running name indices {idx*size}:{(idx+1)*size}')
+    # print(f'on {platform.node()}')
 
-    run_gamut_social('gamut_social', names, dpi=25)
+    # run_gamut_social('gamut_social', names, dpi=50)
     # # run_gamut_social('gamut_social_extra', names, dpi=50)
     # run_gamut_social_extra('gamut_social', names, dpi=50)
     # run_gamut_social_redo('gamut_social', names, dpi=25)
@@ -9145,7 +9626,6 @@ if __name__ == '__main__':
 
     # for name in names:
     #     gen, valfit = find_top_val_gen(name, 'cen')
-    #     # plot_social_orient_corr(name, gen, space_step, orient_step, timesteps, dpi=dpi)
     #     if name in data_dict.keys():
     #         dist1 = name_to_metric(name, metric_type1)
     #         dist2 = data_dict[name][index]
@@ -9157,20 +9637,72 @@ if __name__ == '__main__':
     #             actions_per_view(name, gen)
 
 
-    # names = []
+    names = []
     # names.append('sc_N6_NRW5_ND0_CNN14_FNN16_vis8_rep37') # no perf + no spatial
     # names.append('sc_N4_NRW2_ND1_CNN14_FNN16_vis8_rep18') # spatial only
     # names.append('sc_N6_NRW1_ND4_CNN14_FNN16_vis8_rep35') # perf only (BD)
     # names.append('sc_N6_NRW2_ND3_CNN14_FNN16_vis8_rep33') # perf + weak spatial (hybrid)
-    # names.append('sc_N5_NRW2_ND2_CNN14_FNN16_vis8_rep31') # perf + strong spatial + discernment (only exploiter) --> not in list
+    # # names.append('sc_N5_NRW2_ND2_CNN14_FNN16_vis8_rep31') # perf + strong spatial + discernment (only exploiter) --> not in list
     # names.append('sc_N3_NRW0_ND2_CNN14_FNN16_vis8_rep18') # perf + strong spatial + some discernment (explorer also, but less)
 
+    # # nocoll
+    # names.append('sc_N6_NRW3_ND2_CNN14_FNN16_vis8_nocoll_rep18')
+    # names.append('sc_N6_NRW1_ND4_CNN14_FNN16_vis8_nocoll_rep39')
+    # names.append('sc_N6_NRW0_ND5_CNN14_FNN16_vis8_nocoll_rep33')
+    # # collinput
+    # names.append('sc_N6_NRW2_ND3_CNN14_FNN16_vis8_collinput_rep14')
+    # names.append('sc_N6_NRW1_ND4_CNN14_FNN16_vis8_collinput_rep11')
+    # names.append('sc_N6_NRW0_ND5_CNN14_FNN16_vis8_collinput_rep7')
+    # # Sinit
+    # names.append('sc_N6_NRW4_ND1_CNN14_FNN16_vis8_SinitAg100_rep34')
+    # names.append('sc_N6_NRW3_ND2_CNN14_FNN16_vis8_SinitAg100_rep21')
+    # names.append('sc_N6_NRW2_ND3_CNN14_FNN16_vis8_SinitAg100_rep31')
+
+    # n = 40
+    # for name in [f'sc_N6x1_10-10_NRW0_CNN14_FNN16_vis8_SinitAg100_rep{x}' for x in range(n)]:
+    #     names.append(name)
+    # for name in [f'sc_N6x1_15-5_NRW0_CNN14_FNN16_vis8_SinitAg100_rep{x}' for x in range(n)]:
+    #     names.append(name)
+    # for name in [f'sc_N6x1_5-15_NRW0_CNN14_FNN16_vis8_SinitAg100_rep{x}' for x in range(n)]:
+    #     names.append(name)
+
     # for name in names:
-        
     #     gen, valfit = find_top_val_gen(name, 'cen')
-    #     # build_patch_dists(name, gen, space_step, orient_step, timesteps)
-    #     # patch_timeXdist(name, gen)
-    #     patch_timeXdist(name, gen, plot_type='_bars')
+    #     build_patch_dists(name, gen, space_step, orient_step, timesteps)
+    #     # patch_timeXdist(name, gen, plot_type='_bars')
+    # compile_integrals(names, thresh=50)
+
+
+    # with open(fr'{data_dir}/COMs/integrals.bin', 'rb') as f:
+    #     data_dict = pickle.load(f)
+    # # print(len(data_dict))
+
+    # for name in names:
+    #     gen, valfit = find_top_val_gen(name, 'cen')
+
+    #     if name in data_dict:
+    #         print(f'{name} already in dict, skip')
+    #         continue
+
+    #     dist = int(name_to_metric(name, 'dist-locpert-rand'))
+    #     if dist >= 53: # nav/hyb
+    #         print(f'{name} not follower - not logging')
+    #         continue
+
+    #     if os.path.exists(fr'{data_dir}/COMs/{name}_{gen}.bin'):
+    #         print('exists')
+    #     else:
+    #         build_COMs(name, gen, space_step, orient_step, timesteps)
+
+    #     # plot_social_orient_hist(data_dict, data_type, name, gen)
+    #     compile_social_orients(name, gen, thresh=50)
+
+
+    # for name in names:
+    #     gen, valfit = find_top_val_gen(name, 'cen')
+    #     # build_soc_act_diffs(name, gen, space_step, orient_step, timesteps)
+    #     # plot_soc_act_diffs(name, gen, 'count')
+    #     plot_soc_act_diffs(name, gen, 'avgact')
 
 
     # analyze_gamut --> input index for desired data type
@@ -9204,6 +9736,9 @@ if __name__ == '__main__':
     # bpd_by_fit(plot_type='scatter')
     # bpd_by_fit(plot_type='scatter+line')
     # bpd_by_fit(plot_type='violin')
+    # perturb_by_fit(plot_type='scatter')
+    # perturb_by_fit(plot_type='scatter+line')
+    # perturb_by_fit(plot_type='violin')
 
     # gamut_2d(1, 36, 'gamut', sc_type='group')
     # gamut_2d(1, 36, 'gamut', sc_type='label')
@@ -9244,6 +9779,7 @@ if __name__ == '__main__':
     # gamut_2d(1,14, 'main_fig', sc_type='group')
     # gamut_2d(1,14, 'main_fig', sc_type='label')
     # gamut_2d(1,14, 'main_fig', sc_type='fitness')
+    # gamut_2d(1,14, 'main_fig', sc_type='std')
     # gamut_2d(1,14, 'main_fig', heatmap=True)
     # gamut_2d(1,14, 'main_fig', cluster='kmeans')
     # gamut_2d(1,14, 'main_fig', cluster='gmm')

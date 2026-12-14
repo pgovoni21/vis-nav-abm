@@ -72,6 +72,15 @@ class Simulation:
         # Simulation parameters
         self.N = N
         self.N_rand = N_rand
+
+        # options = []
+        # for i in range(5+1):
+        #     for j in range(5+1):
+        #         if i + j <= 5:
+        #             options.append((i,j))
+        # choice = int(np.random.choice(len(options),1)[0])
+        # self.N, self.N_rand = options[choice]
+
         self.T = T
         self.t = 0
         self.with_visualization = with_visualization
@@ -98,53 +107,6 @@ class Simulation:
         self.agent_patch_collide = agent_patch_collide
         self.social_init_range = social_init_range
         self.social_init_type = social_init_type
-
-        # Params from build_agent_trajs()
-        if init_info is not None:
-            x,y,orient,timesteps,perturb,data_type = init_info
-            self.T = timesteps # override envconf
-            self.agent_init = x,y,orient # pass to create_agent
-            # self.social_init_type == '' # override initialization bounds ## not doing this, OG = as-trained
-            self.data_type = data_type
-            if perturb == 'nosocial': 
-                self.N = 1
-                self.sim_type = 'walls, social'
-            elif perturb == 'ghost_exploiter': 
-                self.N = 1
-                self.sim_type = 'walls, social-ghostexploiter'
-            elif perturb == 'ghost_explorer': 
-                self.N = 1
-                self.sim_type = 'walls, social-ghostexplorer'
-            elif perturb == 'ghost_explorers': 
-                self.N = 1
-                self.sim_type = 'walls, social-ghostexplorers'
-            elif perturb == 'ghost_exploiters':
-                self.N = 1
-                self.sim_type = 'walls, social-ghostexploiters'
-            else:
-                self.N = int(perturb) # override potential validation perturb
-                self.sim_type = 'walls, social'
-        else:
-            self.data_type = None
-            self.agent_init = None
-
-        # Tracking parameters
-        self.feat_out = feat_out
-        if self.data_type == 'views':
-            self.data_agent = set()
-        elif self.data_type == 'dists':
-            self.data_agent = np.zeros(self.T) # dist
-            self.agent_init = None # terminate on res-contact
-        else:
-            if self.feat_out:
-                self.data_agent = np.zeros( (self.T, 24) ) # (pos_x, pos_y, ori, action, vis_feat, RNN_out)
-            else:
-                # self.data_agent = np.zeros( (self.T, 6) ) # (pos_x, pos_y, ori, action, COM_pos_x, COM_pos_y)
-                self.data_agent = np.zeros( (self.T, 3) ) # (pos_x, pos_y, ori)
-        self.data_res = []
-        self.vis_feat = np.zeros(4)
-        self.RNN_out = np.zeros(16)
-        self.save_ext = save_ext
 
         # Boundary-Ray Collision parameters
         phis = np.linspace(-agent_fov*np.pi, agent_fov*np.pi, vis_field_res)
@@ -182,6 +144,68 @@ class Simulation:
         self.percep_angle_noise_std = percep_angle_noise_std*2*np.pi # noise std as percentage * range
         self.percep_dist_noise_std = percep_dist_noise_std
         self.action_noise_std = action_noise_std*2
+
+        # Params from build_agent_trajs()
+        if init_info is not None:
+            x,y,orient,timesteps,perturb,data_type = init_info
+            self.T = timesteps # override envconf
+            self.agent_init = x,y,orient # pass to create_agent
+            # self.social_init_type == '' # override initialization bounds ## not doing this, OG = as-trained
+            self.data_type = data_type
+            if perturb == 'nosocial': 
+                self.N = 1
+                self.sim_type = 'walls, social'
+            elif perturb == 'ghost_exploiter': 
+                self.N = 1
+                self.sim_type = 'walls, social-ghostexploiter'
+            elif perturb == 'ghost_explorer': 
+                self.N = 1
+                self.sim_type = 'walls, social-ghostexplorer'
+            elif perturb == 'ghost_explorers': 
+                self.N = 1
+                self.sim_type = 'walls, social-ghostexplorers'
+            elif perturb == 'ghost_exploiters':
+                self.N = 1
+                self.sim_type = 'walls, social-ghostexploiters'
+            elif perturb == 'locpert-600600':
+                self.sim_type = 'walls, social-locpert-600600'
+                self.res_pos = [600,600]
+            elif perturb == 'locpert-rand':
+                self.sim_type = 'walls, social-locpert-rand'
+                x_min, x_max, y_min, y_max = (self.res_radius*2, self.WIDTH - self.res_radius*2, 
+                                            self.res_radius*2, self.HEIGHT - self.res_radius*2)
+                x = np.random.randint(x_min, x_max)
+                y = np.random.randint(y_min, y_max)
+                self.res_pos = [x,y]
+            else:
+                self.N = int(perturb) # override potential validation perturb
+                self.sim_type = 'walls, social'
+        else:
+            self.data_type = None
+            self.agent_init = None
+
+        # Tracking parameters
+        self.feat_out = feat_out
+        if self.data_type == 'views':
+            self.data_agent = set()
+        elif self.data_type == 'dists':
+            self.data_agent = np.zeros(self.T) # dist_patch
+            self.agent_init = None # terminate on res-contact
+        elif self.data_type == 'COMs':
+            self.data_agent = np.zeros( (self.T, 7) ) # (dist_patch, dist_COM, ori_COM, dist_COM_direct, ori_COM_direct, dist_COM_nearest, ori_COM_nearest)
+            self.agent_init = None # terminate on res-contact
+        elif self.data_type == 'soc_act_diff':
+            self.data_agent = np.zeros( (self.T, 3) ) # (pos_x, pos_y, soc_act_diff)
+            self.agent_init = None # terminate on res-contact
+        else:
+            if self.feat_out:
+                self.data_agent = np.zeros( (self.T, 24) ) # (pos_x, pos_y, ori, action, vis_feat, RNN_out)
+            else:
+                self.data_agent = np.zeros( (self.T, 3) ) # (pos_x, pos_y, ori)
+        self.data_res = []
+        self.vis_feat = np.zeros(4)
+        self.RNN_out = np.zeros(16)
+        self.save_ext = save_ext
 
         # Initializing pygame
         if self.with_visualization:
@@ -379,53 +403,84 @@ class Simulation:
                         start_pos[1] - np.sin(agent.orientation - phi) * vis_proj_distance),
                         radius = vis_project_IDbubble_size)
 
-        # # draw line to patch
-        # end_pos = np.array(self.res_pos)
-        # length = 100
-
         # # line from agent to corner
         # end_pos = np.array([0,0])
         # len = 500
         # # res_pos[1] = self.y_max - res_pos[1]
         # disp_from_patch = end_pos - agent.position
         # angle_to_patch = np.arctan2(-disp_from_patch[1], disp_from_patch[0])
-        # angle_diff = angle_to_patch - agent.orientation
-        # angle_diff = (angle_diff - np.pi) % (2*np.pi) - np.pi
-        # # print(angle_to_patch, angle_diff)
         # end_pos = (start_pos[0] + np.cos(angle_to_patch)*len,
         #            start_pos[1] - np.sin(angle_to_patch)*len)
         # pygame.draw.line(self.screen, colors.BLACK, start_pos, end_pos, 1)
 
-        # # line from agent to corner
-        # end_pos = np.array([0,1000])
-        # len = 500
-        # # res_pos[1] = self.y_max - res_pos[1]
-        # disp_from_patch = end_pos - agent.position
-        # angle_to_patch = np.arctan2(-disp_from_patch[1], disp_from_patch[0])
-        # angle_diff = angle_to_patch - agent.orientation
-        # angle_diff = (angle_diff - np.pi) % (2*np.pi) - np.pi
-        # # print(angle_to_patch, angle_diff)
-        # end_pos = (start_pos[0] + np.cos(angle_to_patch)*len,
-        #            start_pos[1] - np.sin(angle_to_patch)*len)
-        # pygame.draw.line(self.screen, colors.BLACK, start_pos, end_pos, 1)
 
-        # agent traveled traj
+        # # line from agent to other agent(s)
+        # other_pos = np.array([agent.position for agent in self.agents.sprites()[1+self.N_rand:]])
+        # other_pos = np.mean(other_pos, axis=0)
+        # # other_pos = self.agents.sprites()[1].position
+        # pygame.draw.line(self.screen, colors.RED, start_pos, other_pos + self.window_pad, 3)
+        # pygame.draw.circle(
+        #                 self.screen, colors.BLACK, 
+        #                 other_pos + self.window_pad,
+        #                 radius = 5)
+
+        # disp = agent.position - other_pos
+        # angle_to_target = np.arctan2(-disp[1], disp[0]) + np.pi # shift by pi for [0-2pi]
+        # corr_init_angle_diff = angle_to_target - agent.orientation
+        # corr_init_angle_diff = (corr_init_angle_diff - np.pi) % (2*np.pi) - np.pi # [-pi/2, pi/2]
+
+        # pygame.draw.circle(
+        #                 self.screen, colors.BLACK, 
+        #                 other_pos + self.window_pad,
+        #                 radius = 10, width = 1)
+        # pygame.draw.circle(
+        #                 self.screen, colors.BLACK, 
+        #                 other_pos + self.window_pad,
+        #                 radius = corr_init_angle_diff * 10)
+
+        # closest = 1000
+        # ind = 0
+        # for i,other in enumerate(self.agents.sprites()[1:]):
+        #     dist = supcalc.distance(self.agents.sprites()[0].position, other.position)
+        #     if dist < closest:
+        #         closest = dist
+        #         ind = i + 1
+
+        # other_pos = self.agents.sprites()[ind].position
+        # pygame.draw.circle(
+        #                 self.screen, colors.BLACK, 
+        #                 other_pos + self.window_pad,
+        #                 radius = 10, width = 2)
+
+
+    def draw_traj(self):
         for t_step in range(1,self.t):
 
-            if t_step-1 in self.respawn_times:
+            if t_step-1 in self.death_times:
                 continue
 
             start = self.data_agent[t_step-1, :2]
             end = self.data_agent[t_step, :2]
 
-            pygame.draw.line(self.screen, colors.BLACK, start + self.window_pad, end + self.window_pad, 1)
+            if self.death_times:
+                if t_step > self.death_times[-1]:
+                    pygame.draw.line(self.screen, colors.BLACK, start + self.window_pad, end + self.window_pad, 1)
+                else:
+                    pygame.draw.line(self.screen, colors.DARK_GREY, start + self.window_pad, end + self.window_pad, 1)
+            else:
+                pygame.draw.line(self.screen, colors.BLACK, start + self.window_pad, end + self.window_pad, 1)
+
+        for fail in self.death_fails:
+            length = 10
+            pygame.draw.line(self.screen, colors.DARK_GREY, fail + np.array([-length,length]) + self.window_pad, fail + np.array([length,-length]) + self.window_pad, 1)
+            pygame.draw.line(self.screen, colors.DARK_GREY, fail + np.array([-length,-length]) + self.window_pad, fail + np.array([length,length]) + self.window_pad, 1)
+
 
     # @timer
     def draw_frame(self):
         """Drawing environment, agents and every other visualization in each timestep"""
         pygame.display.flip()
         self.screen.fill(colors.WHITE)
-        # pygame.draw.circle(self.screen, colors.BLACK, (700,425), 5)
         self.walls.draw(self.screen)
         self.resources.draw(self.screen)
         if 'ghost' in self.sim_type:
@@ -436,10 +491,9 @@ class Simulation:
         self.draw_objs()
         self.draw_status()
         # self.draw_agent_stats()
-
-        # vision range + projection field
         if self.show_vision_range: 
             self.draw_visual_fields()
+        self.draw_traj()
     
 ### -------------------------- ENV FUNCTIONS -------------------------- ###
     
@@ -697,6 +751,46 @@ class Simulation:
             self.data_agent.add(tuple(agent.vis_field))
         elif self.data_type == 'dists':
             self.data_agent[self.t] = supcalc.distance(self.agents.sprites()[0].position, self.res_pos) - self.res_radius
+        elif self.data_type == 'COMs':
+            self.data_agent[self.t,0] = supcalc.distance(self.agents.sprites()[0].position, self.res_pos) - self.res_radius
+            # self.data_agent[self.t,1] = agent.orientation
+
+            other_pos = np.array([agent.position for agent in self.agents.sprites()[1:]])
+            other_pos = np.mean(other_pos, axis=0)
+            disp = agent.position - other_pos
+            angle_to_target = np.arctan2(-disp[1], disp[0]) + np.pi # shift by pi for [0-2pi]
+            corr_init_angle_diff = angle_to_target - agent.orientation
+            corr_init_angle_diff = (corr_init_angle_diff - np.pi) % (2*np.pi) - np.pi # [-pi/2, pi/2]
+            self.data_agent[self.t,1] = supcalc.distance(self.agents.sprites()[0].position, other_pos)
+            self.data_agent[self.t,2] = corr_init_angle_diff
+
+            dir_ind = self.N_rand + 1 # direct if equal to / over
+            other_pos = np.array([agent.position for agent in self.agents.sprites()[dir_ind:]])
+            other_pos = np.mean(other_pos, axis=0)
+            disp = agent.position - other_pos
+            angle_to_target = np.arctan2(-disp[1], disp[0]) + np.pi # shift by pi for [0-2pi]
+            corr_init_angle_diff = angle_to_target - agent.orientation
+            corr_init_angle_diff = (corr_init_angle_diff - np.pi) % (2*np.pi) - np.pi # [-pi/2, pi/2]
+            self.data_agent[self.t,3] = supcalc.distance(self.agents.sprites()[0].position, other_pos)
+            self.data_agent[self.t,4] = corr_init_angle_diff
+
+            closest = 1000
+            ind = 0
+            for i,other in enumerate(self.agents.sprites()[1:]):
+                dist = supcalc.distance(self.agents.sprites()[0].position, other.position)
+                if dist < closest:
+                    closest = dist
+                    ind = i + 1
+
+            other_pos = self.agents.sprites()[ind].position
+            disp = agent.position - other_pos
+            angle_to_target = np.arctan2(-disp[1], disp[0]) + np.pi # shift by pi for [0-2pi]
+            corr_init_angle_diff = angle_to_target - agent.orientation
+            corr_init_angle_diff = (corr_init_angle_diff - np.pi) % (2*np.pi) - np.pi # [-pi/2, pi/2]
+            self.data_agent[self.t,5] = supcalc.distance(self.agents.sprites()[0].position, other_pos)
+            self.data_agent[self.t,6] = corr_init_angle_diff
+        elif self.data_type == 'soc_act_diff':
+            pass
         else:
             self.data_agent[self.t,:2] = agent.pt_eye
             self.data_agent[self.t,2] = agent.orientation
@@ -704,14 +798,20 @@ class Simulation:
             # if self.feat_out:
             #     self.data_agent[self.t,4:8] = self.vis_feat.flatten()
             #     self.data_agent[self.t,8:24] = self.RNN_out.flatten()
-            # else:
-            #     other_pos = np.array([agent.position for agent in self.agents.sprites()[1:]])
-            #     self.data_agent[self.t,4:] = np.mean(other_pos, axis=0) # COM
 
 ### -------------------------- RESOURCE FUNCTIONS -------------------------- ###
 
     # @timer
     def create_resources(self):
+
+        if 'locpert-600600' in self.sim_type:
+            self.res_pos = [600,600]
+        elif 'locpert-rand' in self.sim_type:
+            x_min, x_max, y_min, y_max = (self.res_radius*2, self.WIDTH - self.res_radius*2, 
+                                          self.res_radius*2, self.HEIGHT - self.res_radius*2)
+            x = np.random.randint(x_min, x_max)
+            y = np.random.randint(y_min, y_max)
+            self.res_pos = [x,y]
 
         # creates single resource patch
         id = 0
@@ -996,6 +1096,21 @@ class Simulation:
                             action = agent.action + np.random.randn()*self.action_noise_std
                             agent.move(action)
                             # agent.move((2*self.rot_diff)**.5 * np.random.uniform(-1,1))
+
+                            if self.data_type == 'soc_act_diff':
+                                if 'agent_explore' in agent.vis_field or 'agent_exploit' in agent.vis_field:
+                                    agent.visual_sensing(self.objs, []) # without social
+                                    vis_input = agent.encode_one_hot(agent.vis_field)
+                                    if self.other_input == 0:
+                                        action_without_social,_,_,_ = agent.model.forward(vis_input, np.array([0]), agent.hidden, feat_out=self.feat_out)
+                                    elif self.other_input == 1: # collinput
+                                        if agent.mode == 'collide':
+                                            action_without_social, _,_,_ = agent.model.forward(vis_input, np.array([1]), agent.hidden, feat_out=self.feat_out)
+                                        else:
+                                            action_without_social, _,_,_ = agent.model.forward(vis_input, np.array([0]), agent.hidden, feat_out=self.feat_out)
+
+                                    self.data_agent[self.t,:2] = agent.pt_eye
+                                    self.data_agent[self.t,2] = np.abs(action - action_without_social)
 
                     else: # RW/direct agents
 

@@ -68,7 +68,7 @@ class Simulation:
 
         # Params from build_agent_trajs()
         if init_info is not None:
-            x,y,orient,timesteps,_ = init_info
+            x,y,orient,timesteps,extra,_ = init_info
             self.T = timesteps # override envconf
             self.agent_init = x,y,orient # pass to create_agent
         else:
@@ -79,8 +79,7 @@ class Simulation:
         if self.feat_out:
             self.data_agent = np.zeros( (self.T, 10) ) # (pos_x, pos_y, ori, action, vis_feat, RNN_out)
         else:
-            # self.data_agent = np.zeros( (self.T, 4) ) # (pos_x, pos_y, ori, action)
-            self.data_agent = np.zeros( (self.T, 3) ) # (pos_x, pos_y, ori)
+            self.data_agent = np.zeros( (self.T, 4) ) # (pos_x, pos_y, ori, action)
         self.data_res = []
         self.vis_feat = np.zeros(4)
         self.RNN_out = np.zeros(2)
@@ -554,7 +553,7 @@ class Simulation:
         self.data_agent[self.t,:2] = agent.pt_eye # for perception-grounded tracking (analysis)
         # self.data_agent[self.t,:2] = agent.position # for smoother visualization (video recorder)
         self.data_agent[self.t,2] = agent.orientation
-        # self.data_agent[self.t,3] = agent.action * np.pi / 2
+        self.data_agent[self.t,3] = agent.action * np.pi / 2
         if self.feat_out:
             self.data_agent[self.t,4:8] = self.vis_feat.flatten()
             self.data_agent[self.t,8:10] = self.RNN_out.flatten()
@@ -881,6 +880,30 @@ class Simulation:
                 else: # still have to update rect for collisions
                     for agent in self.agents:
                         agent.rect = agent.image.get_rect(center = agent.position + self.window_pad)
+
+                # if self.t == 100:
+                #     disp_from_patch = self.res_pos - agent.position
+                #     len = 100
+
+                #     outside = True
+                #     dev = 0
+                #     iter = 0
+                #     while outside == True:
+                #         angle_away_from_patch = np.arctan2(-disp_from_patch[1], disp_from_patch[0]) + np.pi + dev
+
+                #         agent_proposed_position = np.array([agent.position[0] + np.cos(angle_away_from_patch)*len,
+                #                                             agent.position[1] - np.sin(angle_away_from_patch)*len])
+
+                #         if agent_proposed_position[0] >= 975 or agent_proposed_position[0] <= 25 or agent_proposed_position[1] >= 975 or agent_proposed_position[1] <= 25:
+                #             outside = True
+                #             sign = int(np.random.choice(2,1))*2 -1 # 0/1 -> 0/2 -> -1/1
+                #             dev += sign*np.pi/8
+                #             iter += 1
+                #             if iter > 1000:
+                #                 print('error', dev, angle_away_from_patch, agent_proposed_position)
+                #         else:
+                #             outside = False
+                #             agent.position = agent_proposed_position
 
                 ### ---- TRACKING ---- ### 
 

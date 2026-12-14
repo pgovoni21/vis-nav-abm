@@ -27,7 +27,19 @@ def start(model_tuple=None, pv=None, load_dir=None, seed=None, env_path=None, in
             NN = Model(arch, activ, RNN_type, pv)
 
             envconf['WITH_VISUALIZATION'] = 0
-            envconf['PLOT_TRAJECTORY'] = 0
+
+            # if seed % 2 == 0:
+            #     # envconf['N'] = 1
+            #     envconf['N_RAND'] = 0
+            # else:
+            #     # envconf['N'] = 6
+            #     envconf['N_RAND'] = 5
+
+            # if seed % 4 != 0:
+            # # if int(seed/20) % 2 == 0:
+            #     envconf['N'] = 1
+            # else:
+            #     envconf['N'] = 6
         
         else: # if called from pickled NN
             envconf = de.dotenv_values(env_path)
@@ -59,6 +71,9 @@ def start(model_tuple=None, pv=None, load_dir=None, seed=None, env_path=None, in
 
             ## social_rand perturbs
             # envconf['N'] = 1 # nosocial
+            # envconf['N'] = 6 # allD
+            # envconf['N_RAND'] = 0 # allD
+            # envconf['SIM_TYPE'] = 'walls, social-locpert-rand'
             # envconf['SIM_TYPE'] = 'walls, social-ghostexploiter'
             # envconf['SIM_TYPE'] = 'walls, social-ghostexplorer'
             # envconf['SIM_TYPE'] = 'walls, social-ghostexploiters'
@@ -68,6 +83,8 @@ def start(model_tuple=None, pv=None, load_dir=None, seed=None, env_path=None, in
             # envconf['SIM_TYPE'] = 'nowalls, social-ghostexploiter' # ghostexploiter in vacuum
             # envconf['SIM_TYPE'] = 'walls, social-model' # selfsocial
             # envconf['SIM_TYPE'] = 'spin' # spin
+
+            # envconf['PERCEP_ANGLE_NOISE_STD'] = 0.05
 
             # envconf['N_RAND'] = '5'
 
@@ -126,7 +143,7 @@ def start(model_tuple=None, pv=None, load_dir=None, seed=None, env_path=None, in
                             feat_out               =feat_out,
                             )
             t, dist, elapsed_time, data_agent = sim.start()
-            # print(f'Finished {load_dir}, runtime: {elapsed_time} sec, fitness: {t, dist}')
+            # print(f'Finished {load_dir}, runtime: {elapsed_time} sec, fitness: {t, dist}, data: {data_agent}')
         return t, dist, data_agent
 
     elif 'social' in envconf['SIM_TYPE']:

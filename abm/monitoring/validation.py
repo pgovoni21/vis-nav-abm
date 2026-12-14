@@ -8,9 +8,12 @@ import multiprocessing as mp
 import dotenv as de
 
 
-def rerun_NNs(name, num_NNs=20, num_seeds=100, noise_type=None, perturb_type=None, time=False):
+def rerun_NNs(name, num_NNs=20, num_seeds=100, noise_type=None, perturb_type=None, time=False, archive=False):
 
-    data_dir = Path(__file__).parent.parent / r'data/simulation_data/'
+    if archive:
+        data_dir = Path(__file__).parent.parent / r'data/simulation_data/archive - ISBDDP/'
+    else:
+        data_dir = Path(__file__).parent.parent / r'data/simulation_data/'
     exp_path = fr'{data_dir}/{name}'
     env_path = fr'{exp_path}/.env'
     envconf = de.dotenv_values(env_path)
@@ -21,8 +24,8 @@ def rerun_NNs(name, num_NNs=20, num_seeds=100, noise_type=None, perturb_type=Non
             return print(f'val_results_cen already exists')
     elif noise_type is not None:
         print(f'running: {name} + {noise_type} noise')
-        if Path(fr'{exp_path}/val_matrix_cen_{noise_type}_noise.bin').is_file():
-            return print(f'val_matrix_cen already exists')
+        # if Path(fr'{exp_path}/val_matrix_cen_{noise_type}_noise.bin').is_file():
+        #     return print(f'val_matrix_cen already exists')
     elif perturb_type is not None:
         print(f'running: {name} + {perturb_type} perturb')
         if Path(fr'{exp_path}/val_matrix_cen_{perturb_type}_perturb.bin').is_file():
@@ -146,9 +149,13 @@ def rerun_NNs(name, num_NNs=20, num_seeds=100, noise_type=None, perturb_type=Non
 
 
 
-def rerun_best_val_NN(name, num_seeds=1000, perturb_type=None):
+def rerun_best_val_NN(name, num_seeds=1000, perturb_type=None, archive=False):
 
-    data_dir = Path(__file__).parent.parent / r'data/simulation_data/'
+    if archive:
+        data_dir = Path(__file__).parent.parent / r'data/simulation_data/archive - ISBDDP/'
+    else:
+        data_dir = Path(__file__).parent.parent / r'data/simulation_data/'
+
     exp_path = fr'{data_dir}/{name}'
     env_path = fr'{exp_path}/.env'
 
@@ -166,8 +173,8 @@ def rerun_best_val_NN(name, num_seeds=1000, perturb_type=None):
     data_genxpop = np.mean(data, axis=2) # average across episodes
     avg_data = np.mean(data_genxpop, axis=1)
 
-    avg_data = avg_data[:1000]
-    # print(avg_data.shape)
+    # avg_data = avg_data[:1000]
+    # # print(avg_data.shape)
 
     with open(fr'{exp_path}/val_matrix_cen.bin','rb') as f: # 20 top NNs
         val_matrix_prev = pickle.load(f)
@@ -195,29 +202,13 @@ def rerun_best_val_NN(name, num_seeds=1000, perturb_type=None):
     # allocate fitnesses
     val_matrix = np.zeros((num_seeds))
     for s,(time_taken, dist_from_patch, data) in enumerate(results_list):
-        if 'dist' in perturb_type:
+        if perturb_type and 'dist' in perturb_type:
             val_matrix[s] = int(dist_from_patch)
         else:
             val_matrix[s] = int(time_taken)
 
     # saving protocol for perturb/regular
-    if perturb_type == 'ghostexplorer':
-
-        with open(fr'{exp_path}/val_matrix_best_{perturb_type}_perturb.bin', 'wb') as f:
-            pickle.dump(val_matrix, f)
-        avg_per_NN_new = np.average(val_matrix)
-
-        with open(fr'{exp_path}/val_matrix_best.bin', 'rb') as f:
-            val_matrix = pickle.load(f)
-        avg_per_NN_prevbest = np.average(val_matrix)
-
-        with open(fr'{exp_path}/val_matrix_best_ghostexploiter_perturb.bin', 'rb') as f:
-            val_matrix = pickle.load(f)
-        avg_per_NN_exploiter = np.average(val_matrix)
-
-        print(f'gen: {best_NN_gen} | val_fit_prevbest: {int(avg_per_NN_prevbest)} | val_fit_exploiter: {int(avg_per_NN_exploiter)} | val_fit_new: {int(avg_per_NN_new)}')
-
-    elif perturb_type is not None:
+    if perturb_type is not None:
 
         with open(fr'{exp_path}/val_matrix_best_{perturb_type}_perturb.bin', 'wb') as f:
             pickle.dump(val_matrix, f)
@@ -606,6 +597,44 @@ if __name__ == '__main__':
     # for name in [f'sc_CNN14_FNN2_p50e20_vis32_PGPE_ss20_mom8_rep{x}' for x in range(20)]:
     #     names.append(name)
 
+    # for x in range(20):
+        # names.append(f'sc_CNN14_FNN2_p50e20_vis6_PGPE_ss20_mom8_rep{x}')
+        # names.append(f'sc_CNN14_FNN2_p50e20_vis6_PGPE_ss20_mom8_seed10k_rep{x}')
+        # names.append(f'sc_CNN14_FNN2_p50e20_vis8_PGPE_ss20_mom8_rep{x}')
+        # names.append(f'sc_CNN14_FNN2_p50e20_vis8_PGPE_ss20_mom8_seed10k_rep{x}')
+        # names.append(f'sc_CNN14_FNN2_p50e20_vis10_PGPE_ss20_mom8_rep{x}')
+        # names.append(f'sc_CNN14_FNN2_p50e20_vis10_PGPE_ss20_mom8_seed10k_rep{x}')
+        # names.append(f'sc_CNN14_FNN2_p50e20_vis12_PGPE_ss20_mom8_rep{x}')
+        # names.append(f'sc_CNN14_FNN2_p50e20_vis12_PGPE_ss20_mom8_seed10k_rep{x}')
+        # names.append(f'sc_CNN14_FNN2_p50e20_vis14_PGPE_ss20_mom8_rep{x}')
+        # names.append(f'sc_CNN14_FNN2_p50e20_vis14_PGPE_ss20_mom8_seed10k_rep{x}')
+        # names.append(f'sc_CNN14_FNN2_p50e20_vis16_PGPE_ss20_mom8_rep{x}')
+        # names.append(f'sc_CNN14_FNN2_p50e20_vis16_PGPE_ss20_mom8_seed10k_rep{x}')
+        # names.append(f'sc_CNN14_FNN2_p50e20_vis18_PGPE_ss20_mom8_rep{x}')
+        # names.append(f'sc_CNN14_FNN2_p50e20_vis18_PGPE_ss20_mom8_seed10k_rep{x}')
+        # names.append(f'sc_CNN14_FNN2_p50e20_vis20_PGPE_ss20_mom8_rep{x}')
+        # names.append(f'sc_CNN14_FNN2_p50e20_vis20_PGPE_ss20_mom8_seed10k_rep{x}')
+        # names.append(f'sc_CNN14_FNN2_p50e20_vis24_PGPE_ss20_mom8_rep{x}')
+        # names.append(f'sc_CNN14_FNN2_p50e20_vis24_PGPE_ss20_mom8_seed10k_rep{x}')
+        # names.append(f'sc_CNN14_FNN2_p50e20_vis32_PGPE_ss20_mom8_rep{x}')
+        # names.append(f'sc_CNN14_FNN2_p50e20_vis32_PGPE_ss20_mom8_seed10k_rep{x}')
+        # names.append(f'sc_CNN14_FNN2_p50e20_vis8_PGPE_ss20_mom8_dist_ssWF_n0_rep{x}')
+        # names.append(f'sc_CNN14_FNN2_p50e20_vis8_PGPE_ss20_mom8_dist_ssWF_n0_seed10k_rep{x}')
+        # names.append(f'sc_CNN14_FNN2_p50e20_vis8_PGPE_ss20_mom8_dist_sWF_n0_rep{x}')
+        # names.append(f'sc_CNN14_FNN2_p50e20_vis8_PGPE_ss20_mom8_dist_sWF_n0_seed10k_rep{x}')
+        # names.append(f'sc_CNN14_FNN2_p50e20_vis8_PGPE_ss20_mom8_dist_msWF_n0_rep{x}')
+        # names.append(f'sc_CNN14_FNN2_p50e20_vis8_PGPE_ss20_mom8_dist_msWF_n0_seed10k_rep{x}')
+        # names.append(f'sc_CNN14_FNN2_p50e20_vis8_PGPE_ss20_mom8_dist_mWF_n0_rep{x}')
+        # names.append(f'sc_CNN14_FNN2_p50e20_vis8_PGPE_ss20_mom8_dist_mWF_n0_seed10k_rep{x}')
+        # names.append(f'sc_CNN14_FNN2_p50e20_vis8_PGPE_ss20_mom8_dist_mlWF_n0_rep{x}')
+        # names.append(f'sc_CNN14_FNN2_p50e20_vis8_PGPE_ss20_mom8_dist_mlWF_n0_seed10k_rep{x}')
+        # names.append(f'sc_CNN14_FNN2_p50e20_vis8_PGPE_ss20_mom8_dist_p8WF_n0_rep{x}')
+        # names.append(f'sc_CNN14_FNN2_p50e20_vis8_PGPE_ss20_mom8_dist_p8WF_n0_seed10k_rep{x}')
+        # names.append(f'sc_CNN14_FNN2_p50e20_vis8_PGPE_ss20_mom8_dist_p9WF_n0_rep{x}')
+        # names.append(f'sc_CNN14_FNN2_p50e20_vis8_PGPE_ss20_mom8_dist_p9WF_n0_seed10k_rep{x}')
+        # names.append(f'sc_CNN14_FNN2_p50e20_vis8_PGPE_ss20_mom8_dist_maxWF_n0_rep{x}')
+        # names.append(f'sc_CNN14_FNN2_p50e20_vis8_PGPE_ss20_mom8_dist_maxWF_n0_seed10k_rep{x}')
+
     # # cnn
     # for name in [f'sc_CNN12_FNN2_p50e20_vis8_PGPE_ss20_mom8_rep{x}' for x in range(20)]:
     #     names.append(name)
@@ -787,85 +816,58 @@ if __name__ == '__main__':
     #     names.append(name)
     # for name in [f'sc_N3_NRW0_ND2_CNN14_FNN16_vis8_rep{x}' for x in range(n)]:
     #     names.append(name)
-    # # for name in [f'sc_N4_NRW0_ND3_CNN14_FNN16_vis8_rep{x}' for x in range(n)]:
-    # #     names.append(name)
-    # for name in [f'sc_N4_NRW0_ND3_CNN14_FNN16_vis8_rep{x+40}' for x in range(n)]:
+    # for name in [f'sc_N4_NRW0_ND3_CNN14_FNN16_vis8_rep{x}' for x in range(n)]:
     #     names.append(name)
     # for name in [f'sc_N5_NRW0_ND4_CNN14_FNN16_vis8_rep{x}' for x in range(n)]:
     #     names.append(name)
-    # # for name in [f'sc_N5_NRW0_ND4_CNN14_FNN16_vis8_rep{x+40}' for x in range(n)]:
-    # #     names.append(name)
-    # # for name in [f'sc_N6_NRW0_ND5_CNN14_FNN16_vis8_rep{x}' for x in range(n)]:
-    # #     names.append(name)
-    # for name in [f'sc_N6_NRW0_ND5_CNN14_FNN16_vis8_rep{x+40}' for x in range(n)]:
+    # for name in [f'sc_N6_NRW0_ND5_CNN14_FNN16_vis8_rep{x}' for x in range(n)]:
     #     names.append(name)
-
     # for name in [f'sc_N2_NRW1_ND0_CNN14_FNN16_vis8_rep{x}' for x in range(n)]:
     #     names.append(name)
     # for name in [f'sc_N3_NRW1_ND1_CNN14_FNN16_vis8_rep{x}' for x in range(n)]:
     #     names.append(name)
     # for name in [f'sc_N4_NRW1_ND2_CNN14_FNN16_vis8_rep{x}' for x in range(n)]:
     #     names.append(name)
-    # # for name in [f'sc_N4_NRW1_ND2_CNN14_FNN16_vis8_rep{x+40}' for x in range(n)]: # testing
-    # #     names.append(name)
     # for name in [f'sc_N5_NRW1_ND3_CNN14_FNN16_vis8_rep{x}' for x in range(n)]:
     #     names.append(name)
     # for name in [f'sc_N6_NRW1_ND4_CNN14_FNN16_vis8_rep{x}' for x in range(n)]:
     #     names.append(name)
-
     # for name in [f'sc_N3_NRW2_ND0_CNN14_FNN16_vis8_rep{x}' for x in range(n)]:
     #     names.append(name)
     # for name in [f'sc_N4_NRW2_ND1_CNN14_FNN16_vis8_rep{x}' for x in range(n)]:
     #     names.append(name)
     # for name in [f'sc_N5_NRW2_ND2_CNN14_FNN16_vis8_rep{x}' for x in range(n)]:
     #     names.append(name)
-    # # for name in [f'sc_N5_NRW2_ND2_CNN14_FNN16_vis8_rep{x+40}' for x in range(n)]:
-    # #     names.append(name)
     # for name in [f'sc_N6_NRW2_ND3_CNN14_FNN16_vis8_rep{x}' for x in range(n)]:
     #     names.append(name)
-    # # for name in [f'sc_N6_NRW2_ND3_CNN14_FNN16_vis8_rep{x+40}' for x in range(n)]:
-    # #     names.append(name)
-
     # for name in [f'sc_N4_NRW3_ND0_CNN14_FNN16_vis8_rep{x}' for x in range(n)]:
     #     names.append(name)
     # for name in [f'sc_N5_NRW3_ND1_CNN14_FNN16_vis8_rep{x}' for x in range(n)]:
     #     names.append(name)
     # for name in [f'sc_N6_NRW3_ND2_CNN14_FNN16_vis8_rep{x}' for x in range(n)]:
     #     names.append(name)
-    # # for name in [f'sc_N6_NRW3_ND2_CNN14_FNN16_vis8_rep{x+40}' for x in range(n)]: # testing
-    # #     names.append(name)
-
     # for name in [f'sc_N5_NRW4_ND0_CNN14_FNN16_vis8_rep{x}' for x in range(n)]:
     #     names.append(name)
     # for name in [f'sc_N6_NRW4_ND1_CNN14_FNN16_vis8_rep{x}' for x in range(n)]:
     #     names.append(name)
-
     # for name in [f'sc_N6_NRW5_ND0_CNN14_FNN16_vis8_rep{x}' for x in range(n)]:
     #     names.append(name)
 
     # for name in [f'sc_N11_NRW0_ND10_CNN14_FNN16_vis8_rep{x}' for x in range(n)]:
     #     names.append(name)
-    # # # for name in [f'sc_N11_NRW5_ND5_CNN14_FNN16_vis8_rep{x}' for x in range(n)]:
-    # # #     names.append(name)
-    # # for name in [f'sc_N11_NRW10_ND0_CNN14_FNN16_vis8_rep{x}' for x in range(n)]:
-    # #     names.append(name)
     # for name in [f'sc_N16_NRW0_ND15_CNN14_FNN16_vis8_rep{x}' for x in range(n)]:
     #     names.append(name)
-    # # for name in [f'sc_N16_NRW15_ND0_CNN14_FNN16_vis8_rep{x}' for x in range(n)]:
-    # #     names.append(name)
     # for name in [f'sc_N21_NRW0_ND20_CNN14_FNN16_vis8_rep{x}' for x in range(n)]:
     #     names.append(name)
+    # # # for name in [f'sc_N11_NRW5_ND5_CNN14_FNN16_vis8_rep{x}' for x in range(n)]:
+    # # #     names.append(name)
     # # # for name in [f'sc_N21_NRW10_ND10_CNN14_FNN16_vis8_rep{x}' for x in range(n)]:
     # # #     names.append(name)
-    # # for name in [f'sc_N21_NRW20_ND0_CNN14_FNN16_vis8_rep{x}' for x in range(n)]:
-    # #     names.append(name)
-
-    # n = 20
-    # for name in [f'sc_N1_NRW0_ND0_CNN14_FNN16_vis8_ghost_rep{x}' for x in range(n)]:
+    # for name in [f'sc_N11_NRW10_ND0_CNN14_FNN16_vis8_rep{x}' for x in range(n)]:
     #     names.append(name)
-    # for name in [f'sc_N2_NRW0_ND1_CNN14_FNN16_vis8_ghost_rep{x}' for x in range(n)]:
+    # for name in [f'sc_N16_NRW15_ND0_CNN14_FNN16_vis8_rep{x}' for x in range(n)]:
     #     names.append(name)
-    # for name in [f'sc_N6_NRW0_ND5_CNN14_FNN16_vis8_ghost_rep{x}' for x in range(n)]:
+    # for name in [f'sc_N21_NRW20_ND0_CNN14_FNN16_vis8_rep{x}' for x in range(n)]:
     #     names.append(name)
 
     # for name in [f'sc_N2_NRW0_ND1_CNN14_FNN16_vis8_SinitAg100_rep{x}' for x in range(n)]:
@@ -1031,12 +1033,6 @@ if __name__ == '__main__':
     # for name in [f'sc_N6_multi_CNN14_FNN16_vis8_rep{x}' for x in range(n)]:
     #     names.append(name)
 
-    # names = [
-    #     'sc_CNN18_FNN2x64_p50e20_vis32_fov97_rep0',
-    #     'sc_CNN18_FNN2x64_p50e20_vis32_fov97_rep1',
-    #     'sc_CNN18_FNN2x64_p50e20_vis32_fov97_rep2',
-    # ]
-
 
     # for name in [f'sc_N6_NRW0_ND5_CNN14_FNN16_vis8_SinitAg100_collinput_rep{x}' for x in range(n)]:
     #     names.append(name)
@@ -1088,6 +1084,79 @@ if __name__ == '__main__':
     #     names.append(name)
 
 
+    # n = 4
+    # for name in [f'sc_N6_NRW0_ND5_CNN14_FNN16_vis8_LCL2_rep{x}' for x in range(n)]:
+    #     names.append(name)
+    # for name in [f'sc_N6_NRW0_ND5_CNN14_FNN32_vis8_LCL2_rep{x}' for x in range(n)]:
+    #     names.append(name)
+
+
+    #     set_env_var('EA_SAVE_NAME', f'sc_NX_NRWY_NDX-Y_CNN14_FNN16_vis8_rep{x}') # switch names
+    #     start_EA()
+
+
+    # n = 20
+    # for name in [f'sc_NX_NRWY_NDX-Y_CNN14_FNN16_vis8_rep{x}' for x in range(n)]:
+    #     names.append(name)
+    # for name in [f'sc_NX_NRWY_NDX-Y_CNN14_FNN16_vis8_nocoll_rep{x}' for x in range(n)]:
+    #     names.append(name)
+    # for name in [f'sc_NX_NRWY_NDX-Y_CNN14_FNN16_vis8_collinput_rep{x}' for x in range(n)]:
+    #     names.append(name)
+    # for name in [f'sc_NX_NRWY_NDX-Y_CNN14_FNN16_vis8_SinitAg100_rep{x}' for x in range(n)]:
+    #     names.append(name)
+
+
+
+    # for name in [f'sc_N1_NRW0_ND0_CNN14_FNN16_vis8_rep{x}' for x in range(n)]:
+    #     names.append(name)
+    # for name in [f'sc_N6_NRW5_ND0_CNN14_FNN16_vis8_rep{x}' for x in range(n)]:
+    #     names.append(name)
+    # for name in [f'sc_N6_NRW5_ND0_CNN14_FNN16_vis8_nocoll_rep{x}' for x in range(n)]:
+    #     names.append(name)
+    # for name in [f'sc_N6_NRW5_ND0_CNN14_FNN16_vis8_collinput_rep{x}' for x in range(n)]:
+    #     names.append(name)
+    # for name in [f'sc_N6_NRW5_ND0_CNN14_FNN16_vis8_SinitAg100_rep{x}' for x in range(n)]:
+    #     names.append(name)
+
+    # for name in [f'sc_N6_NRW0_ND5_CNN14_FNN16_vis8_rep{x}' for x in range(n)]:
+    #     names.append(name)
+    # for name in [f'sc_N6_NRW0_ND5_CNN14_FNN16_vis8_nocoll_rep{x}' for x in range(n)]:
+    #     names.append(name)
+    # for name in [f'sc_N6_NRW0_ND5_CNN14_FNN16_vis8_collinput_rep{x}' for x in range(n)]:
+    #     names.append(name)
+    # for name in [f'sc_N6_NRW0_ND5_CNN14_FNN16_vis8_SinitAg100_rep{x}' for x in range(n)]:
+    #     names.append(name)
+
+    # for name in [f'sc_N6x1_10-10_NRW0_CNN14_FNN16_vis8_SinitAg100_rep{x}' for x in range(n)]:
+    #     names.append(name)
+    # # for name in [f'sc_N6_NRW0x5_10-10_CNN14_FNN16_vis8_SinitAg100_rep{x}' for x in range(n)]:
+    # #     names.append(name)
+    # for name in [f'sc_N6x1_15-5_NRW0_CNN14_FNN16_vis8_SinitAg100_rep{x}' for x in range(n)]:
+    #     names.append(name)
+    # for name in [f'sc_N6x1_5-15_NRW0_CNN14_FNN16_vis8_SinitAg100_rep{x}' for x in range(n)]:
+    #     names.append(name)
+
+
+    # for name in [f'sc_N11_NRW0_ND10_CNN14_FNN16_vis8_nocoll_rep{x}' for x in range(n)]:
+    #     names.append(name)
+    for name in [f'sc_N11_NRW0_ND10_CNN14_FNN16_vis8_collinput_rep{x}' for x in range(n)]:
+        names.append(name)
+
+    # names = [
+    #         f'sc_CNN14_FNN2_p50e20_vis8_PGPE_ss20_mom8_rep3',
+    #         f'sc_CNN14_FNN2_p50e20_vis8_PGPE_ss20_mom8_rep15',
+    #         f'sc_CNN14_FNN2_p50e20_vis8_PGPE_ss20_mom8_dist_maxWF_n0_rep10',
+    #         f'sc_CNN14_FNN2_p50e20_vis8_PGPE_ss20_mom8_rep1',
+    #         f'sc_CNN14_FNN2_p50e20_vis8_PGPE_ss20_mom8_rep4',
+    #         f'sc_CNN14_FNN2_p50e20_vis8_PGPE_ss20_mom8_seed10k_rep3',
+    #         f'sc_CNN14_FNN2_p50e20_vis8_PGPE_ss20_mom8_seed10k_rep4',
+    #         f'sc_CNN14_FNN2_p50e20_vis8_PGPE_ss20_mom8_dist_maxWF_n0_rep18',
+    #         f'sc_CNN14_FNN2_p50e20_vis8_PGPE_ss20_mom8_dist_maxWF_n0_seed10k_rep12',
+    #         f'sc_CNN14_FNN2_p50e20_vis16_PGPE_ss20_mom8_rep7',
+    #         f'sc_CNN14_FNN2_p50e20_vis16_PGPE_ss20_mom8_rep11',
+    #         f'sc_CNN14_FNN2_p50e20_vis16_PGPE_ss20_mom8_dist_maxWF_n0_rep2',
+    # ]
+
     for name in names:  
         rerun_NNs(name)
         # rerun_NNs(name, perturb_type='nosocial')
@@ -1100,22 +1169,39 @@ if __name__ == '__main__':
         # rerun_NNs(name, perturb_type='N2-ghostexplorer')
         # rerun_NNs(name, perturb_type='nowalls-ghostexploiter')
 
-        # rerun_best_val_NN(name, num_seeds=5000)
+        rerun_best_val_NN(name, num_seeds=5000)
         # rerun_best_val_NN(name, perturb_type='nosocial', num_seeds=5000)
         # rerun_best_val_NN(name, perturb_type='ghostexploiter', num_seeds=5000)
         # rerun_best_val_NN(name, perturb_type='ghostexplorer', num_seeds=5000)
         # rerun_best_val_NN(name, perturb_type='Nd+2', num_seeds=5000)
         # rerun_best_val_NN(name, perturb_type='Nr+2', num_seeds=5000)
+        # rerun_best_val_NN(name, perturb_type='OG-dist', num_seeds=5000)
         # rerun_best_val_NN(name, perturb_type='nosocial-dist', num_seeds=5000)
+        # rerun_best_val_NN(name, perturb_type='ghostexploiter-dist', num_seeds=5000)
+        # rerun_best_val_NN(name, perturb_type='spatialnoise', num_seeds=5000)
+
+        # rerun_best_val_NN(name, perturb_type='OG-patchrand', num_seeds=5000)
+        # rerun_best_val_NN(name, perturb_type='OG-dist-patchrand', num_seeds=5000)
+        # rerun_best_val_NN(name, perturb_type='OG-patch600600', num_seeds=5000)
+        # rerun_best_val_NN(name, perturb_type='OG-dist-patch600600', num_seeds=5000)
+        # rerun_best_val_NN(name, perturb_type='nosocial-patch600600', num_seeds=5000)
+        # rerun_best_val_NN(name, perturb_type='nosocial-dist-patch600600', num_seeds=5000)
+        # rerun_best_val_NN(name, perturb_type='OG-dist-patch400600', num_seeds=5000)
+        # rerun_best_val_NN(name, perturb_type='OG-dist-patch600400', num_seeds=5000)
+        # rerun_best_val_NN(name, perturb_type='OG-dist-patch800800', num_seeds=5000)
+
         # rerun_best_val_NN(name, perturb_type='SinitAg100-1', num_seeds=5000)
         # rerun_best_val_NN(name, perturb_type='ghostexploiters', num_seeds=5000)
         # rerun_best_val_NN(name, perturb_type='ghostexplorers', num_seeds=5000)
+        # rerun_best_val_NN(name, perturb_type='varisoc', num_seeds=5000)
+        # rerun_best_val_NN(name, perturb_type='allD', num_seeds=5000)
     
         # rerun_NNs(name, time=True)
         # rerun_NNs(name, perturb_type='ghostexploiter', time=True)
         # rerun_NNs(name, perturb_type='ghostexplorer', time=True)
-        # rerun_NNs(name, noise_type='angle_n10')
+        # rerun_NNs(name, noise_type='angle_n025', archive=True)
         # rerun_NNs(name, noise_type='dist_n025')
+        # rerun_NNs(name, perturb_type='disp-off-patch', archive=True)
 
         # rerun_NNs_multievo(name)
         # rerun_best_val_NN_multievo(name, num_seeds=5000)
